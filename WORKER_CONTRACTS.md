@@ -1,0 +1,172 @@
+---
+status: frozen
+frozen_at: 2026-05-09
+revision: 1
+budget_tokens: 6000
+---
+
+# WORKER_CONTRACTS
+
+Pasted in any chain that builds or modifies a worker.
+
+## Universal contract (every worker)
+
+- Reads `system:gear` (Redis) before claiming a task. Backs off 30s if its lane's cap is exceeded.
+- Validates incoming events against schemas in `EVENT_SCHEMAS.md`. Invalid → ack and log; do not block the stream.
+- Idempotent: replaying the same `event_id` produces no observable side effects beyond what the first run produced.
+- Wraps Postgres writes in transactions per event.
+- Emits structured JSON logs (one line per event handled).
+- Honors retry policy from `DOMAIN_RULES.md`: 3 attempts, `[1h, 6h, 24h]` backoff, then emit `review.requested` with `reason: failed_review` and set track status accordingly.
+- Records each retry attempt in `retry_log`.
+
+## spotify-worker (lane: hot)
+
+| | |
+|---|---|
+| Input | `playlist.imported` (also accepts on-demand REST trigger from api-service) |
+| Output | `track.discovered` (one per track in playlist) |
+| DB writes | `playlists`, `tracks` |
+
+Responsibilities:
+
+- Spotify OAuth token refresh.
+- Full playlist fetch + per-track field extraction (artist, title, duration_ms, spotify_uri, ISRC).
+- Delta detection via `playlists.checksum`. If unchanged, emit zero events.
+- Duplicate-playlist detection (by `spotify_id`).
+
+## normalization-worker (lane: hot)
+
+| | |
+|---|---|
+| Input | `track.discovered` |
+| Output | `track.normalized` |
+| DB writes | `tracks.normalized_name` |
+
+Responsibilities:
+
+- Apply normalization rules from `DOMAIN_RULES.md` (deterministic).
+- Detect mix type (Extended / Original / Club / Edit / DJ Tool / Radio / unknown).
+- Generate aliases for query expansion.
+- Output is deterministic — same input always produces the same `normalized_query`.
+
+## search-worker (lane: hot)
+
+| | |
+|---|---|
+| Input | `track.normalized` |
+| Output | `search.completed` |
+| DB writes | `candidates` |
+
+Responsibilities:
+
+- slskd queries in the order defined in `DOMAIN_RULES.md` (Search Expansion).
+- Result caching in Redis (`cache:search:<query_hash>`, TTL 24h).
+- Duplicate-collapse: candidates with identical filename + uploader collapse to one row.
+- Timeout per query: 30s. After timeout, move to next query.
+
+## scoring-worker (lane: hot)
+
+| | |
+|---|---|
+| Input | `search.completed` |
+| Output | `candidate.scored` |
+| DB writes | `candidates.score`, `candidates.confidence` |
+
+Responsibilities:
+
+- Compute score per candidate using mix-priority + quality + uploader-trust + penalties (`DOMAIN_RULES.md`).
+- Emit `decision: auto | review | reject` based on confidence-gap thresholds.
+- For `review` decisions: emit `review.requested`.
+- For `auto` decisions: emit `candidate.scored` with the winner's id.
+
+## download-worker (lane: hot)
+
+| | |
+|---|---|
+| Input | `candidate.scored` (only when `decision=auto`) |
+| Output | `download.completed` |
+| DB writes | `downloads` |
+
+Responsibilities:
+
+- Download via slskd protocol.
+- Bandwidth limiting (configurable per gear).
+- Hash-on-receive (`hash_sha256`).
+- Archive routing: when a duplicate keeper-decision picks an existing track, set `archived_at` and `delete_after = NOW() + 30 days` on the loser.
+
+## validation-worker — Stage 1 (lane: hot)
+
+| | |
+|---|---|
+| Input | `download.completed` |
+| Output | `validation.completed` (stage=1) |
+| DB writes | `validations` (stage=1) |
+
+Responsibilities:
+
+- Bitrate check (matches expected for codec).
+- Codec validation (file is what it claims to be).
+- Duration sanity (within ±5% of Spotify's `duration_ms`).
+- Metadata sanity (artist, title parse).
+- Spectral quick-scan (FFT on a 5-second slice; check cutoff against thresholds in `DOMAIN_RULES.md`).
+- If `suspicious=true`: emits `validation.completed` with `lane=hot, suspicious=true`, which a fan-out routes to the cold-lane Stage 2 queue.
+
+## validation-worker — Stage 2 (lane: cold)
+
+| | |
+|---|---|
+| Input | Stage 1 emissions where `suspicious=true` |
+| Output | `validation.completed` (stage=2) |
+| DB writes | `validations` (stage=2) |
+
+Responsibilities:
+
+- Full spectrogram analysis.
+- Clipping detection.
+- Transcode detection (fake-FLAC heuristics).
+- Final `valid` outcome. If still inconclusive: emit `review.requested` with `reason: stage_2_inconclusive`.
+
+## metadata-worker (lane: cold)
+
+| | |
+|---|---|
+| Input | `validation.completed` (final, valid=true) |
+| Output | `metadata.enriched` |
+| DB writes | extends the file's tags via ffmpeg/mutagen; updates `tracks` cache fields |
+
+Responsibilities:
+
+- BPM detection (librosa).
+- Camelot key conversion.
+- Waveform image generation (peaks file for Wavesurfer.js).
+- Embed BPM, key into the audio file's metadata.
+
+## fingerprint-worker (lane: cold)
+
+| | |
+|---|---|
+| Input | `validation.completed` (final, valid=true) |
+| Output | `fingerprint.completed` |
+| DB writes | `fingerprints`, possibly updates `downloads` (archive losers) |
+
+Responsibilities:
+
+- Chromaprint generation.
+- Duplicate detection per `DOMAIN_RULES.md` (signals + keep-priority).
+- If duplicate: archive the loser per Storage policy.
+- Runs in parallel with metadata-worker; both consume the same event.
+
+## export-worker (lane: cold)
+
+| | |
+|---|---|
+| Input | `metadata.enriched` (when `fingerprint.completed.kept=true`) |
+| Output | `library.exported` |
+| DB writes | `tracks.status = 'exported'` |
+
+Responsibilities:
+
+- Build Rekordbox-compatible folder hierarchy.
+- Embed final metadata (artist, title, album, BPM, key) into file tags.
+- Move/copy file into the export path.
+- (Future: write Rekordbox XML.)
