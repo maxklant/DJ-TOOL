@@ -1,0 +1,162 @@
+---
+status: frozen
+frozen_at: 2026-05-09
+revision: 1
+budget_tokens: 10000
+---
+
+# ARCHITECTURE — Service Topology, Lanes, Queues, State
+
+Pasted in any cross-cutting build chain (1, 3, 7, 10) and any chain that introduces or modifies a worker contract.
+
+## Topology overview
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                     Frontend (React/TS)                           │
+│          dashboard · queue panels · Tinder review                 │
+└────────────────────────┬─────────────────────────────────────────┘
+                         │ websocket / REST
+┌────────────────────────▼─────────────────────────────────────────┐
+│                   api-service (FastAPI)                           │
+│        REST endpoints · websocket gateway · auth · health         │
+└─────┬──────────────────────────────────────────────────────┬─────┘
+      │ pub/sub                                              │ SQL
+      ▼                                                      ▼
+┌─────────────┐                                       ┌─────────────┐
+│   Redis     │   ◄── system:gear (quiet|normal|turbo)│ PostgreSQL  │
+│ queue+cache │                                       │  durable    │
+└──────┬──────┘                                       └─────────────┘
+       │ events
+       ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                       Workers (Python/asyncio)                   │
+│                                                                  │
+│  HOT LANE (target ≤15 min)                                       │
+│   spotify-worker → normalization-worker → search-worker          │
+│   → scoring-worker → download-worker → validation-worker (S1)    │
+│                                                                  │
+│  COLD LANE (overnight / idle, gear-controlled)                   │
+│   validation-worker (S2) · metadata-worker · fingerprint-worker  │
+│   · export-worker                                                │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+All workers consume from and emit to Redis. State changes are persisted to Postgres. Workers are stateless — restart-safe.
+
+## Services
+
+| Service | Role | Lane |
+|---|---|---|
+| `api-service` | FastAPI orchestration, websocket gateway, REST | n/a |
+| `redis-service` | Queue + cache + `system:gear` key | n/a |
+| `postgres-service` | Persistent state | n/a |
+| `spotify-worker` | Playlist ingestion, delta detection | hot |
+| `normalization-worker` | Metadata cleanup, mix detection, query prep | hot |
+| `search-worker` | slskd queries, search expansion, caching | hot |
+| `scoring-worker` | Candidate ranking, confidence scoring | hot |
+| `download-worker` | Download orchestration, retries | hot |
+| `validation-worker` (S1) | Stage 1 validation | hot |
+| `validation-worker` (S2) | Stage 2 validation (suspicious only) | cold |
+| `metadata-worker` | BPM, Camelot, waveform | cold |
+| `fingerprint-worker` | Chromaprint, dedup decisions | cold |
+| `export-worker` | Rekordbox export, metadata embedding | cold |
+| `frontend-service` | React dev/prod build | n/a |
+
+`validation-worker` is split by stage but shares code. The two stages are deployed as separate processes consuming different events (see `WORKER_CONTRACTS.md`).
+
+## Pipeline lanes
+
+### Hot lane — target ≤15 min, playlist-import to dashboard-visible
+
+Event flow:
+
+```
+playlist.imported → track.discovered → track.normalized → search.completed
+  → candidate.scored → download.completed → validation.completed (lane=hot)
+```
+
+When `validation.completed.lane=hot` lands, the track's status moves to `pending_enrichment` and it appears in the dashboard. Tinder review is unblocked at this point.
+
+### Cold lane — overnight / idle, gear-controlled
+
+Triggered by `validation.completed.lane=hot` (which fans out to a cold-lane scheduler). Cold lane events:
+
+```
+validation.completed (hot)
+  → validation.completed (cold, only if Stage 1 flagged suspicious)
+  → metadata.enriched
+  → fingerprint.completed
+  → library.exported
+```
+
+Cold-lane workers respect `system:gear` strictly — `quiet` mode pauses them entirely.
+
+## Redis keys
+
+| Key | Type | Owner | Purpose |
+|---|---|---|---|
+| `system:gear` | string (`quiet|normal|turbo`) | api-service writes; all workers read | concurrency control |
+| `queue:<event_type>` | stream | publishers/consumers | event delivery |
+| `cache:search:<query_hash>` | hash | search-worker | search result cache (TTL 24h) |
+| `cache:fingerprint:<file_hash>` | hash | fingerprint-worker | fingerprint cache |
+| `lock:track:<track_id>` | string | any worker | pessimistic lock during multi-step ops |
+| `retry:<event>:<id>` | hash | any worker | retry counter + next-attempt timestamp |
+
+All key prefixes are reserved. New keys must be added to this table in an `arch-revision:` commit.
+
+## Event delivery
+
+Events are Redis streams (`XADD` / `XREAD`). Each worker has a consumer group named after itself. Failed message handling uses `XPENDING` + `XCLAIM` for dead-letter routing.
+
+Event payloads are JSON, validated against schemas in `EVENT_SCHEMAS.md`. Every event carries `lane: "hot" | "cold"` (where applicable) and an `event_id` (UUID) for idempotency.
+
+## Persistence boundary
+
+Postgres holds the durable state. Redis holds ephemeral state (queues, caches, locks). On Redis loss, queues are rebuildable from Postgres state — this is the recovery path.
+
+Worker writes to Postgres are wrapped in transactions per event. A worker that crashes mid-event leaves no partial state visible.
+
+## Configuration
+
+A shared config module (Chain 1) reads from env vars. Notable keys:
+
+- `POSTGRES_URL`, `REDIS_URL`
+- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`
+- `SLSKD_HOST`, `SLSKD_API_KEY`
+- `MUSIC_LIBRARY_PATH` (host-side, bind-mounted into containers)
+- `ARCHIVE_PATH`, `EXPORT_PATH`
+- `LOG_LEVEL`
+
+`.env.example` is committed; `.env` is gitignored.
+
+## Observability
+
+- Structured JSON logs (one event per worker action).
+- Health check endpoint per service (`/health`).
+- Optional Prometheus metrics (Chain 10 may add exposition).
+- No distributed tracing in V1.
+
+## Failure recovery
+
+- **Worker crash:** event remains in stream; consumer group reassigns on restart.
+- **Redis loss:** queues are reconstructed from Postgres state by the api-service on boot.
+- **Postgres loss:** restored from backup; backups are local (Chain 1 sets up a daily `pg_dump`).
+- **Disk full:** archive auto-deletion (Storage policy, MASTER_SPEC) reclaims space.
+
+## Deployment
+
+Docker Compose. One `docker-compose.yml` at repo root. Each service has its own folder under `services/<name>/` with a Dockerfile and source. Music library path is bind-mounted into all workers that need it.
+
+The host is Windows; backend runs in WSL2; Docker Desktop bridges. The path `C:\Bureaublad\ALL PROJECTS(programming)\DJ TOOL` is mounted into containers as `/workspace`.
+
+## Future-compatibility (V2+)
+
+The architecture preserves these expansion paths without designing for them in V1:
+
+- Distributed workers (multiple machines): swap Redis for a clustered Redis or Sentinel; workers already addressable by service name.
+- NAS storage: `MUSIC_LIBRARY_PATH` becomes a network mount.
+- Remote dashboard: api-service is already FastAPI/REST/websocket; add a public reverse proxy.
+- Beatport enrichment: a new `beatport-worker` consumes `metadata.enriched`, emits a new `metadata.beatport-enriched` event; no existing worker changes.
+
+V1 must not implement any of these, but must not block them either.
