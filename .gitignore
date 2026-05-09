@@ -36,6 +36,13 @@ build/
 !prompts/build/
 !prompts/build/**
 
+# Secrets / local env
+.env
+.env.local
+
+# Backups
+/backups/
+
 # Project-specific scratch
 dj_doc_extracted.txt
 /tmp/
