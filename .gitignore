@@ -1,0 +1,34 @@
+# Word lock files
+~$*.docx
+~$*.doc
+
+# OS metadata
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python (preemptive — Chain 1+ may add code)
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node (preemptive — Chain 10 may add code)
+node_modules/
+dist/
+build/
+.next/
+
+# Project-specific scratch
+dj_doc_extracted.txt
+/tmp/
