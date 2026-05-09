@@ -29,6 +29,10 @@ dist/
 build/
 .next/
 
+# Don't ignore our build-chain prompts directory (false positive from build/ above)
+!prompts/build/
+!prompts/build/**
+
 # Project-specific scratch
 dj_doc_extracted.txt
 /tmp/
