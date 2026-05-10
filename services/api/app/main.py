@@ -3,12 +3,14 @@ import os
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-import asyncpg
 import redis.asyncio as redis_asyncio
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.logging_setup import configure_logging
+from db.migrations import upgrade_to_head
+from db.session import dispose_engine, get_engine
 from shared.config import get_settings
 
 configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
@@ -21,10 +23,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
 
-    app.state.redis = redis_asyncio.from_url(settings.redis_url, decode_responses=True)
-    app.state.pg_pool = await asyncpg.create_pool(
-        settings.postgres_url, min_size=1, max_size=4
+    # Run alembic upgrade head before opening the runtime engine. A fresh
+    # postgres volume bootstraps to the full schema on first boot.
+    logger.info("running alembic upgrade head")
+    await upgrade_to_head()
+    logger.info("alembic upgrade complete")
+
+    app.state.redis = redis_asyncio.from_url(
+        settings.redis_url, decode_responses=True
     )
+    app.state.db_engine = get_engine()
     logger.info("api startup complete")
     try:
         yield
@@ -34,9 +42,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("redis close failed")
         try:
-            await app.state.pg_pool.close()
+            await dispose_engine()
         except Exception:
-            logger.exception("postgres pool close failed")
+            logger.exception("db engine dispose failed")
         logger.info("api shutdown complete")
 
 
@@ -47,8 +55,8 @@ def get_redis(request: Request):
     return request.app.state.redis
 
 
-def get_pg_pool(request: Request):
-    return request.app.state.pg_pool
+def get_db_engine(request: Request):
+    return request.app.state.db_engine
 
 
 async def _check_redis(client) -> str:
@@ -60,10 +68,10 @@ async def _check_redis(client) -> str:
         return "fail"
 
 
-async def _check_postgres(pool) -> str:
+async def _check_postgres(engine) -> str:
     try:
-        async with pool.acquire() as conn:
-            await conn.fetchval("SELECT 1")
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
         return "ok"
     except Exception as exc:
         logger.warning("postgres ping failed: %s", exc)
@@ -73,10 +81,10 @@ async def _check_postgres(pool) -> str:
 @app.get("/health")
 async def health(
     redis_client=Depends(get_redis),
-    pg_pool=Depends(get_pg_pool),
+    db_engine=Depends(get_db_engine),
 ) -> JSONResponse:
     redis_status = await _check_redis(redis_client)
-    pg_status = await _check_postgres(pg_pool)
+    pg_status = await _check_postgres(db_engine)
     overall = "ok" if redis_status == "ok" and pg_status == "ok" else "degraded"
     code = 200 if overall == "ok" else 503
     return JSONResponse(

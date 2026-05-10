@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY shared /app/shared
 COPY services/api/app /app/app
+COPY services/api/db /app/db
+COPY services/api/migrations /app/migrations
+COPY services/api/alembic.ini /app/alembic.ini
 
 EXPOSE 8000
 
