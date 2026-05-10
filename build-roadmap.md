@@ -8,7 +8,7 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 |---|---|---|---|
 | 1 | Infrastructure | done | Docker Compose, Redis, Postgres, FastAPI scaffold, config, logging, health checks |
 | 2 | Database Layer | done | SQLAlchemy models, Alembic, repository layer, indexes |
-| 3 | Queue Layer | pending | Redis stream abstraction, consumer groups, retries, dead-letter |
+| 3 | Queue Layer | done | Redis stream abstraction, consumer groups, retries, dead-letter |
 | 4 | Spotify Ingestion | pending | OAuth, playlist fetch, delta detection, event emission |
 | 5 | Normalization Engine | pending | Deterministic normalizer, mix detection, query generation |
 | 6 | Search System | pending | slskd adapter, query fanout, result caching, duplicate collapse |

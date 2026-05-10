@@ -4,7 +4,7 @@ These do not block the workspace. Each must be resolved before its named build c
 
 ## Concurrent scale
 
-- **Tracks/day expected throughput:** TBD. Affects: queue depth, batch sizes. Resolve before Chain 3 (queue layer).
+- ~~**Tracks/day expected throughput:** TBD. Affects: queue depth, batch sizes. Resolve before Chain 3 (queue layer).~~ **Resolved 2026-05-10: 500/day starting throughput.**
 - **Concurrent downloads cap:** TBD. Affects: slskd connection pool, bandwidth limit per gear. Resolve before Chain 6 (search) or earliest Chain 8 (download work).
 - **Concurrent audio analyses cap:** TBD. Affects: gear-lever turbo defaults, validation throughput. Resolve before Chain 8 (validation).
 
@@ -29,3 +29,5 @@ These do not block the workspace. Each must be resolved before its named build c
 ## Resolution log
 
 (Append entries here as questions are resolved. Format: `- 2026-MM-DD: <question> → <chosen value>. Affected files: <list>.`)
+
+- 2026-05-10: Tracks/day expected throughput → 500/day starting (sets stream MAXLEN ≈ 10k messages per event type; batch read size ≈ 10; cold lane fan-out modest). Affected files: `shared/queue/publisher.py`, `shared/queue/consumer.py`.
