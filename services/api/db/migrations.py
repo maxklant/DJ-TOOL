@@ -31,6 +31,10 @@ def _to_sync_url(url: str) -> str:
 
 def _build_config(database_url: str | None = None) -> Config:
     cfg = Config(str(ALEMBIC_INI_PATH))
+    # Resolve script_location to an absolute path so the helper is cwd-
+    # independent (otherwise tests invoked from outside services/api/ break
+    # on the relative `migrations` lookup).
+    cfg.set_main_option("script_location", str(SERVICE_ROOT / "migrations"))
     url = database_url or get_settings().postgres_url
     cfg.set_main_option("sqlalchemy.url", _to_sync_url(url))
     return cfg

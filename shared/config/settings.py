@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     spotify_client_id: str = Field(default="", alias="SPOTIFY_CLIENT_ID")
     spotify_client_secret: str = Field(default="", alias="SPOTIFY_CLIENT_SECRET")
     spotify_redirect_uri: str = Field(default="", alias="SPOTIFY_REDIRECT_URI")
+    spotify_token_path: str = Field(
+        default="./data/spotify_tokens.json", alias="SPOTIFY_TOKEN_PATH"
+    )
 
     slskd_host: str = Field(default="", alias="SLSKD_HOST")
     slskd_api_key: str = Field(default="", alias="SLSKD_API_KEY")

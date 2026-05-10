@@ -14,7 +14,7 @@ These do not block the workspace. Each must be resolved before its named build c
 
 ## Playlist scale
 
-- **Maximum realistic playlist size in tracks:** TBD (docx mentions "thousands"). Affects: ingestion chunking strategy, batch event emission. Resolve before Chain 4 (Spotify ingestion).
+- ~~**Maximum realistic playlist size in tracks:** TBD (docx mentions "thousands"). Affects: ingestion chunking strategy, batch event emission. Resolve before Chain 4 (Spotify ingestion).~~ **Resolved 2026-05-10: 2,500 tracks.**
 
 ## Tuning thresholds
 
@@ -31,3 +31,4 @@ These do not block the workspace. Each must be resolved before its named build c
 (Append entries here as questions are resolved. Format: `- 2026-MM-DD: <question> → <chosen value>. Affected files: <list>.`)
 
 - 2026-05-10: Tracks/day expected throughput → 500/day starting (sets stream MAXLEN ≈ 10k messages per event type; batch read size ≈ 10; cold lane fan-out modest). Affected files: `shared/queue/publisher.py`, `shared/queue/consumer.py`.
+- 2026-05-10: Maximum realistic playlist size in tracks → 2,500 (Spotify pages 100/request, ≤25 paginated calls, ~2.5MB peak memory; no streaming required). Affected files: `services/spotify-worker/app/ingestion.py` (size cap enforcement).
