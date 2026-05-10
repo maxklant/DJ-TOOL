@@ -10,7 +10,7 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 | 2 | Database Layer | done | SQLAlchemy models, Alembic, repository layer, indexes |
 | 3 | Queue Layer | done | Redis stream abstraction, consumer groups, retries, dead-letter |
 | 4 | Spotify Ingestion | done | OAuth, playlist fetch, delta detection, event emission |
-| 5 | Normalization Engine | pending | Deterministic normalizer, mix detection, query generation |
+| 5 | Normalization Engine | done | Deterministic normalizer, mix detection, query generation |
 | 6 | Search System | pending | slskd adapter, query fanout, result caching, duplicate collapse |
 | 7 | Scoring Engine | pending | Score calculator, confidence-gap routing, uploader weighting |
 | 8 | Validation Pipeline | pending | Stage 1 + Stage 2 audio validation, fake-FLAC, fingerprint trigger |
