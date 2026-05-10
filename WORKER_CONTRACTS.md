@@ -1,7 +1,7 @@
 ---
 status: frozen
-frozen_at: 2026-05-09
-revision: 1
+frozen_at: 2026-05-10
+revision: 2
 budget_tokens: 6000
 ---
 
@@ -23,16 +23,19 @@ Pasted in any chain that builds or modifies a worker.
 
 | | |
 |---|---|
-| Input | `playlist.imported` (also accepts on-demand REST trigger from api-service) |
-| Output | `track.discovered` (one per track in playlist) |
+| Input | On-demand REST trigger from api-service (`POST /playlists/sync` — wired in a later chain). No queue input. |
+| Output | `playlist.imported` (one per ingestion run when changes are detected); `track.discovered` (one per newly discovered track) |
 | DB writes | `playlists`, `tracks` |
 
 Responsibilities:
 
 - Spotify OAuth token refresh.
 - Full playlist fetch + per-track field extraction (artist, title, duration_ms, spotify_uri, ISRC).
-- Delta detection via `playlists.checksum`. If unchanged, emit zero events.
+- Delta detection via `playlists.checksum` (Spotify `snapshot_id` is the canonical value). If unchanged, emit zero events.
 - Duplicate-playlist detection (by `spotify_id`).
+- Per-track delta on changed snapshots: only newly-present `spotify_uri`s within a playlist produce `track.discovered`; pre-existing rows are not re-emitted.
+
+The universal queue-worker contract (consumer group, retry-via-PEL, DLQ, gear-bracketed tick loop) does NOT apply: spotify-worker is request-response, not stream-driven. It still uses the shared infrastructure (`EventPublisher`, structured logging, settings module) and emits events via the same Redis streams. Inline retries with exponential backoff handle transient Spotify API failures within a single ingestion request; the `[1h, 6h, 24h]` policy is reserved for per-track stages downstream.
 
 ## normalization-worker (lane: hot)
 
