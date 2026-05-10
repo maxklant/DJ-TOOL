@@ -16,16 +16,16 @@ Completed:
 - `shared/config/settings.py` — pydantic-settings `Settings`, required keys `POSTGRES_URL`/`REDIS_URL`, all other ARCHITECTURE.md § Configuration keys included with empty defaults for later chains.
 - `.env.example` committed with every config key (DB, Redis, Spotify, slskd, library paths, log level) plus POSTGRES_USER/PASSWORD/DB consumed by the postgres container init.
 - `services/api/tests/` — pytest with `TestClient` + dependency overrides, covers `/health` ok (200) and redis-down (503 degraded) cases. 2/2 passing on host (Python 3.13).
-- `scripts/dev.sh` (auto-creates `.env` from example, `up` by default, passes through subcommands) and `scripts/backup.sh` (`pg_dump` via compose exec → `backups/dj_tool-<ts>.sql.gz`).
+- `scripts/dev.sh` (auto-creates `.env` from example, `up` by default, passes through subcommands), `scripts/backup.sh` (`pg_dump` via compose exec → `backups/dj_tool-<ts>.sql.gz`), `scripts/backup.cmd` (Windows wrapper that bash-invokes backup.sh and tees output to `backups/backup.log`), `scripts/dj-tool-backup.xml` (Task Scheduler import: daily 03:00, `StartWhenAvailable=true`, allowed on battery).
 - `.dockerignore` added; `.gitignore` updated to exclude `.env`, `.env.local`, `/backups/`.
 
 API changes: `GET /health` → 200 `{status:"ok",redis:"ok",postgres:"ok"}` when both deps respond; 503 `{status:"degraded",...}` otherwise.
 
 Schema changes: none (Chain 2's job).
 
-Known issues:
-- Daily `pg_dump` is not automated — `scripts/backup.sh` exists but host scheduling (Windows Task Scheduler / WSL cron) is left to the user. ARCHITECTURE.md § Failure recovery says Chain 1 sets this up; the Chain 1 prompt did not list it as in-scope. Carry forward as a small follow-up before Chain 2 production data exists, or schedule manually.
-- Stack-up + `curl /health` integration check is host-side; not run in this session. Pytest covers the route logic; user verifies the live container handshake on first `scripts/dev.sh`.
+Verified live: stack came up healthy, `/health` returned `{"status":"ok","redis":"ok","postgres":"ok"}` (HTTP 200), redis SET/GET and postgres INSERT/SELECT survived `docker compose down && up` (named volumes work), `bash scripts/backup.sh` produced a real gzipped dump.
+
+Known issues: none. (Backup task XML is committed; user registered it locally with `schtasks /create /tn dj-tool-backup /xml "scripts\dj-tool-backup.xml"` — re-run if the repo moves and the hardcoded path in `dj-tool-backup.xml` no longer matches.)
 
 Next tasks: Chain 2 (Database Layer) per `prompts/build/02-database-layer.md` — SQLAlchemy models, Alembic baseline migration, repository layer, indexes per `DATABASE_SCHEMA.md`.
 
