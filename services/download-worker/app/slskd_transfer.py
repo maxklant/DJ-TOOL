@@ -1,0 +1,245 @@
+"""slskd file-transfer adapter.
+
+The download-worker talks to slskd through the `SlskdTransferClient` Protocol
+so tests can substitute a hand-rolled stub without HTTP plumbing.
+`SlskdHttpTransferClient` is the production implementation against slskd's
+REST API.
+
+slskd's transfer flow:
+
+  1. POST /api/v0/transfers/downloads/{username} with `[{filename, size, ...}]`
+     → daemon queues the transfer.
+  2. Poll GET /api/v0/transfers/downloads/{username} for an entry whose
+     `filename` matches; check `state` for `Completed, Succeeded` or any
+     terminal state.
+  3. The file lands in slskd's downloads directory. The path is provided in
+     the response's `localFilename` field once the transfer succeeds.
+
+Per WORKER_CONTRACTS.md the download-worker hashes the file after receiving.
+The hashing happens at the worker layer (see `worker.py`), not here — this
+client is responsible only for getting the bytes to disk and reporting the
+local path.
+
+Tests for this module use `httpx.MockTransport` so the wire-level dance is
+exercised offline. The worker-level tests inject `StubSlskdTransferClient`.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from pathlib import Path, PurePosixPath
+from typing import Any, Optional, Protocol
+
+import httpx
+from pydantic import BaseModel
+
+logger = logging.getLogger("download-worker.slskd")
+
+
+# Cadence for polling the transfers endpoint. slskd updates state every few
+# seconds in production; a 1-second interval keeps test runtime tight while
+# still under the daemon's update granularity.
+_POLL_INTERVAL_S = 1.0
+
+# slskd's per-transfer state strings. Anything matching one of these means the
+# daemon is done with this filename — but only `Succeeded` indicates the file
+# is actually on disk.
+_TERMINAL_TOKENS = ("Succeeded", "Errored", "Cancelled", "TimedOut", "Rejected")
+_SUCCESS_TOKEN = "Succeeded"
+
+
+class SlskdTransferRequest(BaseModel):
+    """One file in the transfer-initiation payload. Field names mirror slskd's
+    wire format. `size` is what slskd reported on the search response — slskd
+    requires it to disambiguate when multiple files share a name."""
+
+    filename: str
+    size: int
+
+
+class SlskdTransferClient(Protocol):
+    """Adapter contract used by the download-worker. Implementations may hit
+    the real slskd HTTP API, return canned data (tests), or wrap a different
+    backend. The worker depends only on this Protocol."""
+
+    async def download(
+        self,
+        *,
+        uploader: str,
+        filename: str,
+        size: int,
+        timeout_s: float = 600.0,
+    ) -> Path:
+        """Initiate the transfer, wait for completion, return the local path
+        of the downloaded file. Raises `SlskdTransferError` on failure."""
+
+
+class SlskdTransferError(RuntimeError):
+    """Raised when a transfer ends in a non-success terminal state, or when
+    the daemon doesn't reach a terminal state within `timeout_s`."""
+
+
+class SlskdHttpTransferClient:
+    """Production slskd HTTP transfer client.
+
+    Owns its `httpx.AsyncClient` (or accepts an injected one for tests).
+    `aclose()` releases the underlying client; in production the entry point
+    keeps a single instance alive for the worker's lifetime.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        *,
+        http_client: Optional[httpx.AsyncClient] = None,
+        poll_interval_s: float = _POLL_INTERVAL_S,
+    ) -> None:
+        if not base_url:
+            raise ValueError("slskd base_url is required")
+        self._base_url = base_url.rstrip("/")
+        self._api_key = api_key
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.AsyncClient(
+            base_url=self._base_url,
+            headers={"X-API-Key": self._api_key},
+        )
+        self._poll_interval_s = poll_interval_s
+
+    async def aclose(self) -> None:
+        if self._owns_client:
+            await self._client.aclose()
+
+    async def download(
+        self,
+        *,
+        uploader: str,
+        filename: str,
+        size: int,
+        timeout_s: float = 600.0,
+    ) -> Path:
+        await self._initiate(uploader=uploader, filename=filename, size=size)
+        local_path = await self._wait_for_completion(
+            uploader=uploader, filename=filename, timeout_s=timeout_s
+        )
+        return local_path
+
+    # ------------------------------------------------------------------ HTTP
+
+    async def _initiate(self, *, uploader: str, filename: str, size: int) -> None:
+        payload = [SlskdTransferRequest(filename=filename, size=size).model_dump()]
+        resp = await self._client.post(
+            f"/api/v0/transfers/downloads/{uploader}", json=payload
+        )
+        resp.raise_for_status()
+
+    async def _wait_for_completion(
+        self, *, uploader: str, filename: str, timeout_s: float
+    ) -> Path:
+        async def _poll() -> Path:
+            while True:
+                entry = await self._find_transfer_entry(uploader, filename)
+                state = str(entry.get("state", "")) if entry else ""
+                if _is_terminal(state):
+                    if _is_success(state):
+                        local = entry.get("localFilename") or entry.get(
+                            "localFileName"
+                        )
+                        if not local:
+                            raise SlskdTransferError(
+                                f"slskd reported {state} but no localFilename "
+                                f"for {filename!r} from {uploader!r}"
+                            )
+                        return Path(str(local))
+                    raise SlskdTransferError(
+                        f"slskd transfer ended in non-success state {state!r} "
+                        f"for {filename!r} from {uploader!r}"
+                    )
+                await asyncio.sleep(self._poll_interval_s)
+
+        try:
+            return await asyncio.wait_for(_poll(), timeout=timeout_s)
+        except asyncio.TimeoutError as exc:
+            raise SlskdTransferError(
+                f"slskd transfer for {filename!r} from {uploader!r} did not "
+                f"reach a terminal state within {timeout_s}s"
+            ) from exc
+
+    async def _find_transfer_entry(
+        self, uploader: str, filename: str
+    ) -> Optional[dict[str, Any]]:
+        """Walk slskd's transfers response and find the entry matching `filename`.
+
+        slskd's response shape is `[{username, directories: [{files: [...]}, ...]}]`
+        in newer versions but older versions return a flat file list. We
+        accept both: any dict carrying `filename` + `state` is treated as a
+        transfer entry.
+        """
+        resp = await self._client.get(f"/api/v0/transfers/downloads/{uploader}")
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        body = resp.json()
+
+        target = _basename(filename)
+        for entry in _walk_transfers(body):
+            entry_name = _basename(str(entry.get("filename", "")))
+            if entry_name == target:
+                return entry
+        return None
+
+
+# ------------------------------------------------------------------ helpers
+
+def _is_terminal(state: str) -> bool:
+    return any(tok in state for tok in _TERMINAL_TOKENS)
+
+
+def _is_success(state: str) -> bool:
+    # slskd reports states like "Completed, Succeeded" — comma-separated.
+    return _SUCCESS_TOKEN in state
+
+
+def _basename(name: str) -> str:
+    """Last path component, normalized for slskd's mixed Windows/Posix paths."""
+    if not name:
+        return ""
+    # slskd's filenames often use backslashes for the share path on Windows
+    # clients. Normalize to forward slashes so basename works regardless.
+    normalized = name.replace("\\", "/")
+    return PurePosixPath(normalized).name
+
+
+def _walk_transfers(body: Any) -> list[dict[str, Any]]:
+    """Yield every plausible transfer-entry dict from slskd's response.
+
+    Handles both the flat-list legacy shape and the nested
+    `[{directories: [{files: [...]}]}]` modern shape. Anything missing
+    `filename` is ignored.
+    """
+    out: list[dict[str, Any]] = []
+
+    def _add(items: Any) -> None:
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            if "filename" in item:
+                out.append(item)
+            # Nested shapes:
+            if "files" in item:
+                _add(item["files"])
+            if "directories" in item:
+                _add(item["directories"])
+
+    _add(body)
+    return out
+
+
+__all__ = [
+    "SlskdHttpTransferClient",
+    "SlskdTransferClient",
+    "SlskdTransferError",
+    "SlskdTransferRequest",
+]
