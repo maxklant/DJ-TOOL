@@ -12,8 +12,8 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 | 4 | Spotify Ingestion | done | OAuth, playlist fetch, delta detection, event emission |
 | 5 | Normalization Engine | done | Deterministic normalizer, mix detection, query generation |
 | 6 | Search System | done | slskd adapter, query fanout, result caching, duplicate collapse |
-| 7 | Scoring Engine | pending | Score calculator, confidence-gap routing, uploader weighting |
-| 8 | Validation Pipeline | pending | Stage 1 + Stage 2 audio validation, fake-FLAC, fingerprint trigger |
+| 7 | Scoring Engine | done | Score calculator, confidence-gap routing, uploader weighting |
+| 8 | Validation Pipeline | in-progress | Stage 1 + Stage 2 audio validation, fake-FLAC, fingerprint trigger |
 | 9 | Metadata Intelligence | pending | BPM, Camelot, waveform, metadata embedding |
 | 10 | Frontend Foundation | pending | React shell, layout, websocket updates, theme |
 | 11 | Tinder Review UI | pending | Swipe cards, autoplay queue, keyboard, spectrogram |
