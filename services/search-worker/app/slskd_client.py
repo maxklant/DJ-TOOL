@@ -1,0 +1,214 @@
+"""slskd HTTP adapter.
+
+The search-worker talks to slskd through the `SlskdClient` Protocol so tests
+can substitute a hand-rolled stub without any HTTP plumbing. `SlskdHttpClient`
+is the production implementation against slskd's REST API.
+
+slskd's search flow is asynchronous on the daemon side:
+
+  1. POST /api/v0/searches with `{searchText, ...}` → returns an `id` (UUID).
+  2. The daemon fans the query to the Soulseek network and accumulates
+     responses internally.
+  3. Poll GET /api/v0/searches/{id} for `state` == "Completed*" (or until the
+     local timeout fires; partial results are still usable).
+  4. GET /api/v0/searches/{id}/responses → array of `SearchResponse`, each
+     holding a `username` plus a `files` array.
+  5. DELETE /api/v0/searches/{id} to release server-side state.
+
+Per the chain contract: 30s timeout per query. If the poll loop times out
+before the daemon finishes, we collect whatever responses are available and
+move on. The DELETE is best-effort — a failure there does not propagate.
+
+Tests for this module use `httpx.MockTransport` so the wire-level dance is
+exercised offline. The worker-level tests inject a `StubSlskdClient` that
+implements the Protocol without any HTTP at all.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any, Optional, Protocol
+
+import httpx
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger("search-worker.slskd")
+
+
+# Poll cadence while waiting for a search to complete. Each tick is short so
+# the 30s timeout has tight resolution; the daemon is local so latency is low.
+_POLL_INTERVAL_S = 0.5
+
+
+class SlskdFile(BaseModel):
+    """One file in a slskd search response. Field names mirror the wire format
+    where possible; optional fields are absent on lossless uploads or older
+    Soulseek clients that don't report them."""
+
+    uploader: str
+    filename: str
+    size: int
+    bitrate: Optional[int] = None
+    sample_rate: Optional[int] = None
+    bit_depth: Optional[int] = None
+    length: Optional[int] = Field(default=None, description="duration in seconds")
+
+
+class SlskdClient(Protocol):
+    """Adapter contract used by the search-worker. Implementations may hit the
+    real slskd HTTP API, return canned data (tests), or wrap a different
+    backend. The worker depends only on this Protocol."""
+
+    async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
+        ...
+
+
+class SlskdHttpClient:
+    """Production slskd HTTP client. Honors the per-query timeout from the
+    chain contract.
+
+    The instance owns its `httpx.AsyncClient` (or accepts an injected one for
+    tests). `aclose()` closes the underlying client; in production the entry
+    point keeps a single instance alive for the worker's lifetime.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        *,
+        http_client: Optional[httpx.AsyncClient] = None,
+        file_limit: int = 100,
+        response_limit: int = 50,
+    ) -> None:
+        if not base_url:
+            raise ValueError("slskd base_url is required")
+        self._base_url = base_url.rstrip("/")
+        self._api_key = api_key
+        self._file_limit = file_limit
+        self._response_limit = response_limit
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.AsyncClient(
+            base_url=self._base_url,
+            headers={"X-API-Key": self._api_key},
+        )
+
+    async def aclose(self) -> None:
+        if self._owns_client:
+            await self._client.aclose()
+
+    async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
+        search_id = await self._initiate_search(query)
+        try:
+            await self._wait_for_completion(search_id, timeout_s=timeout_s)
+            responses = await self._fetch_responses(search_id)
+            return list(_flatten_responses(responses))
+        finally:
+            await self._best_effort_delete(search_id)
+
+    # ------------------------------------------------------------------ HTTP
+
+    async def _initiate_search(self, query: str) -> str:
+        payload = {
+            "searchText": query,
+            "fileLimit": self._file_limit,
+            "responseLimit": self._response_limit,
+        }
+        resp = await self._client.post("/api/v0/searches", json=payload)
+        resp.raise_for_status()
+        body = resp.json()
+        return str(body["id"])
+
+    async def _wait_for_completion(self, search_id: str, *, timeout_s: float) -> None:
+        """Poll until the search reports a terminal state, or the timeout fires.
+        Times out silently — partial results are still consumed by the caller."""
+        async def _poll() -> None:
+            while True:
+                state = await self._fetch_state(search_id)
+                if _is_terminal_state(state):
+                    return
+                await asyncio.sleep(_POLL_INTERVAL_S)
+
+        try:
+            await asyncio.wait_for(_poll(), timeout=timeout_s)
+        except asyncio.TimeoutError:
+            logger.warning(
+                "slskd_search_timeout",
+                extra={"search_id": search_id, "timeout_s": timeout_s},
+            )
+
+    async def _fetch_state(self, search_id: str) -> str:
+        resp = await self._client.get(f"/api/v0/searches/{search_id}")
+        resp.raise_for_status()
+        body = resp.json()
+        return str(body.get("state", ""))
+
+    async def _fetch_responses(self, search_id: str) -> list[dict[str, Any]]:
+        resp = await self._client.get(f"/api/v0/searches/{search_id}/responses")
+        resp.raise_for_status()
+        body = resp.json()
+        if not isinstance(body, list):
+            return []
+        return body
+
+    async def _best_effort_delete(self, search_id: str) -> None:
+        try:
+            await self._client.delete(f"/api/v0/searches/{search_id}")
+        except Exception:
+            logger.warning("slskd_search_cleanup_failed", extra={"search_id": search_id})
+
+
+# ------------------------------------------------------------------ helpers
+
+
+# slskd reports state as a comma-separated set, e.g. "Completed, ResponseLimitReached".
+# Any membership of these tokens means the search is done.
+_TERMINAL_TOKENS = ("Completed", "Cancelled", "Errored", "TimedOut")
+
+
+def _is_terminal_state(state: str) -> bool:
+    if not state:
+        return False
+    return any(tok in state for tok in _TERMINAL_TOKENS)
+
+
+def _flatten_responses(responses: list[dict[str, Any]]) -> list[SlskdFile]:
+    out: list[SlskdFile] = []
+    for resp in responses:
+        uploader = str(resp.get("username", ""))
+        if not uploader:
+            continue
+        for f in resp.get("files", []) or []:
+            try:
+                out.append(
+                    SlskdFile(
+                        uploader=uploader,
+                        filename=str(f.get("filename", "")),
+                        size=int(f.get("size", 0)),
+                        bitrate=_optional_int(f.get("bitRate")),
+                        sample_rate=_optional_int(f.get("sampleRate")),
+                        bit_depth=_optional_int(f.get("bitDepth")),
+                        length=_optional_int(f.get("length")),
+                    )
+                )
+            except Exception:
+                # Skip malformed file entries; one bad row doesn't poison the batch.
+                continue
+    return out
+
+
+def _optional_int(v: Any) -> Optional[int]:
+    if v is None:
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+__all__ = [
+    "SlskdFile",
+    "SlskdClient",
+    "SlskdHttpClient",
+]
