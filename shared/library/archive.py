@@ -4,22 +4,20 @@ Per MASTER_SPEC.md > Storage policy:
     "Keep one canonical version per track. Alternates are archived,
     compressed, and auto-deleted after 30 days."
 
-When fingerprint-worker (Chain 9+) decides that one track is a duplicate of
+When fingerprint-worker (Chain 9) decides that one track is a duplicate of
 another, the LOSER's `downloads` row gets:
   - `archived_at` set to now (audit trail of when the archival decision fired)
   - `delete_after` set to now + 30 days (the nightly pruning job reaps when
     delete_after < now)
   - the underlying file MOVED from MUSIC_LIBRARY_PATH to ARCHIVE_PATH
 
-For Chain 8 the download-worker itself never CALLS this routine — it just
-owns the helpers. fingerprint-worker (or any future dedup decision-maker)
-imports and calls them. We test the helpers in isolation so the contract is
-locked down before downstream consumers start depending on it.
-
 The DB-side and the FS-side are separate functions on purpose: the caller
 already holds an `AsyncSession` and may want to batch the row update with
 others, while the file move is a single non-transactional FS operation that
 can run outside any session.
+
+Promoted to `shared/library/` in Chain 9 (originally in
+`services/download-worker/app/archive.py`).
 """
 from __future__ import annotations
 
@@ -31,7 +29,7 @@ from typing import Callable
 
 from db.models import Download
 
-logger = logging.getLogger("download-worker.archive")
+logger = logging.getLogger("shared.library.archive")
 
 
 # Default retention from MASTER_SPEC.md > Storage policy.

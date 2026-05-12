@@ -35,9 +35,9 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
+from shared.audio_io import FixtureSet, generate_fixtures
 from shared.queue.events import DownloadCompleted, ValidationCompleted
 from shared.validation.models import AudioMetadata
-from tests.fixtures.generator import FixtureSet, generate_fixtures
 
 
 # ---------------------------------------------------------------- audio fixtures

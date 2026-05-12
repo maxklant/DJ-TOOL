@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from app.archive import (
+from db.models import Download
+from shared.library.archive import (
     DEFAULT_RETENTION_DAYS,
     move_to_archive,
     schedule_archive,
 )
-from db.models import Download
 
 
 # ---------------------------------------------------------------- helpers

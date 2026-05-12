@@ -19,9 +19,9 @@ import signal
 
 from redis.asyncio import Redis
 
-from app.audio_io import FpcalcFingerprinter, MutagenSoundfileReader
 from app.worker import Stage1Worker, Stage2Worker
 from db.session import get_sessionmaker
+from shared.audio_io import FpcalcFingerprinter, MutagenSoundfileReader
 from shared.config import get_settings
 
 logger = logging.getLogger("validation-worker.main")

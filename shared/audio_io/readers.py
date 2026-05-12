@@ -1,12 +1,16 @@
-"""Production AudioReader + Fingerprinter implementations.
+"""Production `AudioReader` + `Fingerprinter` implementations.
 
-Bridges the pure `shared.validation` library to real audio files via
-mutagen (metadata) and soundfile (samples). Chromaprint generation shells
-out to the `fpcalc` binary.
+Bridges the pure `shared.validation` library to real audio files via mutagen
+(metadata) and soundfile (samples). Chromaprint generation shells out to the
+`fpcalc` binary.
 
-The reader is split from the shared library on purpose — `shared.validation`
-operates on numpy arrays and a Protocol so its tests stay free of mutagen
-and libsndfile bindings. This module is where the IO actually happens.
+The reader is split from the shared/validation/ library on purpose —
+`shared.validation` operates on numpy arrays and a Protocol so its tests stay
+free of mutagen and libsndfile bindings. This module is where the IO actually
+happens.
+
+Both classes satisfy the corresponding Protocols in `shared.validation.models`
+structurally; no explicit inheritance is needed.
 """
 from __future__ import annotations
 
@@ -19,25 +23,22 @@ import numpy as np
 
 from shared.validation.models import AudioMetadata
 
-logger = logging.getLogger("validation-worker.audio_io")
+logger = logging.getLogger("shared.audio_io")
 
 
-# Default fpcalc invocation. `-raw` returns the raw uncompressed fingerprint
-# integer array; `-json` would give structured JSON but we only need the
-# hash string. Truncating to 20s keeps the Chromaprint call fast for long
-# tracks (default behavior of fpcalc).
+# `fpcalc -rate 11025` matches Chromaprint's recommended downsample for
+# similarity comparisons; 30s timeout is generous for files up to 10 min.
 _FPCALC_TIMEOUT_S = 30.0
 
 
 class MutagenSoundfileReader:
-    """Production AudioReader.
+    """Production `AudioReader`.
 
     `read_metadata` uses mutagen (codec-agnostic, no decode pass needed).
-    `load_samples` uses soundfile (libsndfile) for FLAC/WAV and falls back
-    to a stub for codecs libsndfile can't read (MP3, AAC) — those need
-    ffmpeg-based decoding, deferred to a follow-up. For Chain 8 the
-    validation worker only sees FLAC/WAV in practice because slskd
-    downloads usually arrive in those codecs.
+    `load_samples` uses soundfile (libsndfile) for FLAC/WAV. Other codecs
+    (MP3/AAC) need an ffmpeg-based decoder — deferred from Chain 8. In V1
+    slskd downloads are almost always FLAC; an MP3 candidate that reaches
+    Stage 1 would fail audio I/O and route through the BaseWorker retry path.
     """
 
     def read_metadata(self, path: Path) -> AudioMetadata:
@@ -85,11 +86,12 @@ class MutagenSoundfileReader:
 
 
 class FpcalcFingerprinter:
-    """Production Fingerprinter that shells out to `fpcalc`.
+    """Production `Fingerprinter` — shells out to `fpcalc`.
 
-    Returns the canonical Chromaprint hash string. Raises `RuntimeError` if
-    fpcalc isn't installed or fails — the validation worker turns that into
-    a `fingerprint_failed` reason on the Stage 2 result and continues.
+    Returns the canonical Chromaprint hash string (the base64-encoded
+    compressed integer array from fpcalc's `FINGERPRINT=` line). Raises
+    `RuntimeError` if fpcalc isn't installed or fails — callers decide how
+    to surface the failure.
     """
 
     def __init__(self, fpcalc_binary: str = "fpcalc") -> None:

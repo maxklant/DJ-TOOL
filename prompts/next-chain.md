@@ -1,126 +1,99 @@
-# Next-Chain Session Opener — Chain 9 (Metadata Intelligence)
+# Next-Chain Session Opener — Chain 10 (Frontend Foundation)
 
-Paste or reference this file at the start of the Chain 9 session. It bundles:
+Paste or reference this file at the start of the Chain 10 session. It bundles:
 1. The standard session-bootstrap reminder.
-2. Notes on which Chain-8 artifacts Chain 9 reuses (no open-question blockers this chain).
-3. The handoff context from Chain 8 that does not appear cleanly in `current-state.md` (interfaces the new workers will consume).
+2. The single open-question blocker that must be resolved BEFORE writing code.
+3. Handoff context from Chain 9 — what backend artifacts the frontend will rely on.
 
-> **This file is a rolling artifact.** It is rewritten at the end of each chain to brief the next chain. After Chain 9 completes, replace its contents with the Chain 10 opener.
+> **This file is a rolling artifact.** It is rewritten at the end of each chain to brief the next chain. After Chain 10 completes, replace its contents with the Chain 11 opener.
 
 ---
 
 ## 1. Session bootstrap
 
 1. Read `CLAUDE_RULES.md` first.
-2. Run `/start-build-chain 9` — that prints the canonical required-context list (CLAUDE.md, MASTER_SPEC.md, DOMAIN_RULES.md Duplicate detection, ARCHITECTURE.md Pipeline lanes — cold, EVENT_SCHEMAS.md sections validation.completed + metadata.enriched + fingerprint.completed + library.exported, WORKER_CONTRACTS.md sections metadata-worker + fingerprint-worker + export-worker, DATABASE_SCHEMA.md tables fingerprints + downloads, current-state.md) and the full chain-9 prompt body.
-3. **No open-question blockers** for Chain 9 — proceed directly to implementation. All tunable thresholds (dedup keep-priority, duration-proximity ±2s, etc.) trace to DOMAIN_RULES.md.
-4. Stay inside the chain-9 `## Out of scope` boundary.
+2. Run `/start-build-chain 10` — that prints the canonical required-context list and the chain-10 prompt body.
+3. **Resolve the open-question blocker BEFORE writing code:**
+   - **Responsive breakpoint targets (px):** Affects the layout grid + Tinder review UI sizing. Default proposal: `sm=640, md=768, lg=1024, xl=1280` (Tailwind defaults). Confirm or revise.
+4. Stay inside the chain-10 `## Out of scope` boundary (no review-card carousel logic — that's Chain 11).
 5. End the session with the compression ritual from `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## 2. Chain-8 → Chain-9 handoff context
+## 2. Chain-9 → Chain-10 handoff context
 
 Things to know that aren't trivially derivable from reading the frozen specs.
 
-### 2a. All three workers consume `validation.completed`, filter differently
+### 2a. What backend state the dashboard can read
 
-`metadata-worker` and `fingerprint-worker` both run in the cold lane on `validation.completed`. Filter conditions:
+After Chain 9, the full pipeline writes Postgres rows that the dashboard joins for its views:
 
-- **Process when:** (`stage==1 AND valid AND NOT suspicious`) OR (`stage==2 AND valid`)
-- **Ack-skip otherwise** — including non-valid Stage 1, suspicious Stage 1 (Stage 2 will re-emit the final verdict), and any invalid emissions.
+- **`tracks.status`** progresses through `discovered → normalized → searching → scored → downloading → downloaded → validating → pending_enrichment → enriching → fingerprinted → exported` (plus `rejected` and `failed_review` terminal off-paths). The hot-lane terminal is `pending_enrichment` (Tinder review unblocks here per ARCHITECTURE.md).
+- **`candidates`** rows have `score`, `confidence`, `bitrate`, `codec`, `filename`, `uploader` — the review queue's candidate list.
+- **`validations`** rows are stage=1 (always) + stage=2 (when Stage 1 flagged suspicious).
+- **`fingerprints`** rows always have one per processed track. `duplicate_of_track_id IS NOT NULL` marks a loser (archived); `IS NULL` marks a keeper.
+- **`downloads.archived_at`** + `delete_after` track the alternates-cleanup policy.
+- **`review_queue`** rows are written by scoring-worker (decision=review) and validation-worker Stage 2 (inconclusive).
 
-This mirrors Chain 8's `Stage2Worker` filter pattern. The two cold-lane terminal points (Stage 1 hot-lane finish, Stage 2 cold-lane finish) both produce `valid` emissions that converge on this filter.
+### 2b. BPM/key are in the audio file, not in Postgres
 
-`export-worker` consumes `metadata.enriched` (not `validation.completed`), but only acts on tracks where `fingerprint.completed.kept=true`. Two viable designs: (a) export-worker reads BOTH streams and joins by track_id; (b) fingerprint-worker emits a fan-out event when `kept=true`. Chain 8 didn't pre-decide — chain-9 author picks. Recommendation: (a) — fewer event types, joins via the existing `downloads.archived_at IS NULL` invariant.
+Chain 9 documented this in `current-state.md` known-issues: WORKER_CONTRACTS.md said metadata-worker "updates `tracks` cache fields" but DATABASE_SCHEMA.md has no `tracks.bpm` / `tracks.camelot_key` columns. V1 stores them in the FLAC/MP3 tags via mutagen. The dashboard has three options:
 
-### 2b. Archive helpers are already written
+1. **Read tags on-demand** when a track row is loaded — `from mutagen import File; File(path)["BPM"][0]`. Cheap enough at single-track scale; expensive in bulk-list views.
+2. **Read from the `metadata.enriched` event log** — every event carries `bpm` + `camelot_key`. The api-service can subscribe and cache in-memory.
+3. **Add `tracks.bpm` + `tracks.camelot_key` + `tracks.waveform_path` columns** — requires an arch-revision to DATABASE_SCHEMA.md. Reasonable if (1)/(2) are too slow.
 
-Chain 8 wrote two helpers in `services/download-worker/app/archive.py`:
-- `schedule_archive(download, *, retention_days=30, now)` — mutates `archived_at` + `delete_after` in place, idempotent on re-archival.
-- `move_to_archive(*, src_path, archive_dir, name)` — FS move with idempotent no-op when src already inside archive_dir.
+For Chain 10's scaffolding (dashboard with no Tinder yet), pick whichever is fastest to build. The arch-revision is worth filing if it cuts joins materially.
 
-`fingerprint-worker`'s dedup-loser routing imports both. Cross-service import (`from services.download_worker.app.archive import ...`) is a smell but acceptable for V1 — Chain 9 can promote them to `shared/library/archive.py` if the friction is real.
+### 2c. Waveform peaks JSON
 
-### 2c. Chromaprint hash isn't on `validations`
+metadata-worker writes `<MUSIC_LIBRARY_PATH>/.waveforms/<track_id>.json` in Wavesurfer.js v2 format:
 
-Chain 8's `Stage2Worker` calls `Fingerprinter.fingerprint(path)` and gets the hash back, but doesn't persist it (`validations` table has no `chromaprint_hash` column — that lives in `fingerprints` per DATABASE_SCHEMA.md). The hash is logged in the Stage 2 result's in-memory `Stage2Result.chromaprint_hash` but evaporates when the worker exits. **Chain 9's `fingerprint-worker` must regenerate the hash via fpcalc** — don't try to read it off the validations row. The `FpcalcFingerprinter` class is ready to reuse from `services/validation-worker/app/audio_io.py`; either factor it into `shared/` or duplicate.
-
-### 2d. Audio I/O Protocol pattern
-
-Chain 8 introduced two Protocols in `shared/validation/models.py`:
-- `AudioReader` — `read_metadata(path)` + `load_samples(path, max_seconds=None)`
-- `Fingerprinter` — `fingerprint(path)`
-
-Production impls live in `services/validation-worker/app/audio_io.py` (`MutagenSoundfileReader`, `FpcalcFingerprinter`). Chain 9's metadata-worker can either:
-1. Import and reuse `MutagenSoundfileReader` directly (cross-service import).
-2. Promote both Protocols + adapters to a new `shared/audio_io/` module.
-
-Recommendation: option 2 — three workers (validation, metadata, fingerprint) all need real audio I/O and a shared module is cleaner than three duplicates. Cost: one new module + path move.
-
-**libsndfile-only limitation:** `MutagenSoundfileReader.load_samples` works for FLAC/WAV but NOT MP3/AAC. metadata-worker's BPM detection runs through librosa which has its own MP3 path via audioread/ffmpeg; design accordingly. Stage 2 in production may also need an ffmpeg fallback — deferred from Chain 8.
-
-### 2e. Status flow Chain 9 owns
-
-```
-PENDING_ENRICHMENT  (cold-lane entry; Chain 8 puts it here)
-  → ENRICHING       (metadata-worker starts BPM/key/waveform)
-  → FINGERPRINTED   (fingerprint-worker completes Chromaprint + dedup)
-  → EXPORTED        (export-worker writes to MUSIC_LIBRARY_PATH → EXPORT_PATH)
+```json
+{
+  "version": 2,
+  "channels": 1,
+  "sample_rate": 44100,
+  "samples_per_pixel": 256,
+  "bits": 32,
+  "length": N,
+  "data": [min0, max0, min1, max1, …]
+}
 ```
 
-metadata-worker and fingerprint-worker run in **parallel** (both consume `validation.completed`) — neither blocks the other. They should both check-and-advance with the "only advance from expected state" pattern (`PENDING_ENRICHMENT → ENRICHING` for metadata; `ENRICHING → FINGERPRINTED` for fingerprint; the order is "metadata advances first, fingerprint advances after"). If they race, the loser's transition no-ops and the order is fine.
+The dashboard either serves these statically (Vite + bind-mount) or via an api-service endpoint. Recommend the api-service path: `GET /tracks/<id>/waveform` reads the JSON and streams it; that way `.waveforms/` doesn't have to be publicly exposed.
 
-### 2f. Deterministic event_id namespaces
+### 2d. WebSocket gateway is implied by ARCHITECTURE.md but not yet built
 
-Chain 5 uses `NORMALIZATION_NAMESPACE`.
-Chain 6 uses `SEARCH_NAMESPACE = c4e1a8d2-9f3b-4d5c-8a7e-2b6f5c4d3a1f`.
-Chain 7 uses `SCORING_NAMESPACE = d8f3c9e1-7a2b-4c6d-9e5f-3a8b1c7d2e4f`.
-Chain 8 uses `DOWNLOAD_NAMESPACE = e9b4d2a1-7c3f-4e8d-92b6-5f1a8c7d3b6e` and `VALIDATION_NAMESPACE = f3a7c8b2-1d4e-4a9f-83c5-6b2e9d8a7f1c`.
+`api-service` (Chain 1) has FastAPI + REST + `/health` but no websocket gateway yet. Chain 10 needs to add it. The chain prompt's success criteria say "real-time stream of `tracks.status` transitions" — the natural source is the Redis streams the workers publish to. Subscribe to all `queue:*` streams in the api-service, fan out via a per-client websocket, gated by an "is this track in the user's view?" filter.
 
-Chain 9 should mint three more (one per worker), each a fresh UUID literal. Standard derivation: `uuid5(NAMESPACE, f"<event_type>:<input_event_id>")`.
+### 2e. Gear lever UI hook
 
-### 2g. Existing service layout to mirror
+The `system:gear` Redis key already exists (Chain 3) — `GearLever.set_gear("quiet"|"normal"|"turbo")`. The dashboard needs a REST endpoint to read+write it. Standard convention: `GET /system/gear` and `PUT /system/gear`. Workers re-read the key per tick / per acquire (Chain 8's `_ReplaceableSemaphore`), so toggling from the dashboard takes effect within a few seconds without restarting anything.
 
-`services/validation-worker/` is the freshest reference (two BaseWorker subclasses in one codebase). For Chain 9, three separate services is cleaner (different lanes, different filter logic, different DSP deps). Each follows:
+### 2f. No docker-compose entries for any worker yet
 
-```
-services/<worker-name>/
-  __init__.py
-  conftest.py          # sys.path shim
-  pytest.ini
-  Dockerfile           # apt deps if needed (ffmpeg, libchromaprint-tools)
-  requirements.txt
-  app/
-    __init__.py
-    __main__.py        # SIGINT/SIGTERM handler entrypoint
-    worker.py          # BaseWorker subclass
-    # plus helper modules
-  tests/
-    __init__.py
-    conftest.py        # fakeredis + clock + db_sessionmaker fixtures
-    test_worker.py
-```
+Eight workers without compose entries: normalization-worker, search-worker, scoring-worker, download-worker, validation-worker (×2 stages), metadata-worker, fingerprint-worker, export-worker. Chain 10 could land them all at once OR continue the deferral and let Chain 11 finalize. The user's preference will decide. Until they're wired up, the docker-compose stack is `redis + postgres + api` only — workers run via `python -m app` from their service directory.
 
-For tests that read DB state AFTER the worker's session commits, use `.execution_options(populate_existing=True)` on the select to overwrite the session's identity-map cache. Direct examples in every existing worker's test_worker.py.
+`EXPORT_PATH`, `MUSIC_LIBRARY_PATH`, `ARCHIVE_PATH`, `SLSKD_HOST`, `SLSKD_API_KEY` must be set in `.env` before the corresponding worker starts. The frontend doesn't need any of them.
 
-For replay short-circuits that read existing DB rows, **snapshot the row's fields into a frozen dataclass INSIDE the session** before exiting — accessing ORM-bound attributes outside the session raises `DetachedInstanceError`. Chain 8 hit this and the pattern is documented in `services/validation-worker/app/worker.py:Stage1Worker.handle()`.
+### 2g. Auth scope
 
-### 2h. No docker-compose entry exists for any worker yet
+V1 is single-user / single-machine — no auth on the dashboard. ARCHITECTURE.md notes "Remote dashboard: api-service is already FastAPI/REST/websocket; add a public reverse proxy" as a V2+ expansion path. Chain 10 should NOT add auth, OAuth, JWT, etc. Document the V2 expansion in CLAUDE_RULES.md if it isn't already.
 
-The deferral from Chains 4–8 carries forward: `services/normalization-worker`, `services/search-worker`, `services/scoring-worker`, `services/download-worker`, AND BOTH `services/validation-worker` stages (one per `VALIDATION_STAGE`) are NOT yet in `docker-compose.yml`. Chain 9 may add the new three plus wire all eight in at once, OR continue the deferral. User's call; either is consistent with the existing pattern.
+### 2h. Existing api-service layout to extend
 
-### 2i. Test infrastructure
+`services/api/` already has FastAPI + alembic + `/health`. Chain 10 extends it (doesn't replace) and adds a frontend project (likely `services/frontend/` per ARCHITECTURE.md). The frontend stack from MASTER_SPEC.md: React + TypeScript + Tailwind + Framer Motion + Zustand + TanStack Query + Wavesurfer.js.
 
-- `dj_tool_test` Postgres database is shared across all worker suites; alembic migrations run once per session.
-- `fakeredis.aioredis.FakeRedis(decode_responses=True)` is the standard Redis fixture; no real Redis needed for tests.
-- Audio fixtures: `services/validation-worker/tests/fixtures/generator.py` synthesizes FLAC + WAV at session start via numpy + soundfile (no committed binaries, no ffmpeg needed for the fixtures themselves). Chain 9 metadata-worker tests may need to import from there (or duplicate the generator) — for BPM/key tests you'll want known-BPM signals, which `make_wideband_signal` doesn't produce. Recommend a new `make_tone_at_bpm` helper that creates a click track at a known BPM (8th-note pulses with controlled spacing).
+### 2i. Test infrastructure for frontend
+
+`dj_tool_test` Postgres database is shared across all backend suites. For the frontend, recommend `vitest` + `@testing-library/react` (matches the existing `pytest` convention of fast deterministic tests). Playwright for end-to-end is the V2 path; Chain 10 stays with unit/component tests.
 
 ---
 
 ## 3. Hard reminders (from CLAUDE_RULES.md)
 
-- Do not modify any file with `status: frozen` in its YAML frontmatter without an explicit `arch-revision:` commit.
-- Stay inside the chain's `## Out of scope (DO NOT TOUCH)` block. Chain 9's out-of-scope is: frontend (Chains 10–11), ML / advanced cue AI (V2+), Rekordbox XML (V2).
+- Do not modify any file with `status: frozen` in its YAML frontmatter without an explicit `arch-revision:` commit. (The tracks-bpm-column question is a candidate.)
+- Stay inside the chain's `## Out of scope (DO NOT TOUCH)` block. Chain 10's out-of-scope is: Tinder review UI (Chain 11), backend DSP changes, Rekordbox XML export (V2).
 - Output diffs for existing files; full content only for new files.
 - End the session with the compression prompt and update `current-state.md` per the ritual.

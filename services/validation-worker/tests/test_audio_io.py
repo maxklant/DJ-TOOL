@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.audio_io import MutagenSoundfileReader
+from shared.audio_io import MutagenSoundfileReader
 from shared.validation import (
     FLAC_SUSPICIOUS_CUTOFF_HZ,
     estimate_spectral_cutoff_hz,
