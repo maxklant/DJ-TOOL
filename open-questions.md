@@ -24,7 +24,7 @@ These do not block the workspace. Each must be resolved before its named build c
 
 ## Mobile
 
-- **Responsive breakpoint targets (px):** TBD. Affects: dashboard layout. Resolve before Chain 10 (frontend foundation).
+- ~~**Responsive breakpoint targets (px):** TBD. Affects: dashboard layout. Resolve before Chain 10 (frontend foundation).~~ **Resolved 2026-05-12: Tailwind defaults `sm=640, md=768, lg=1024, xl=1280, 2xl=1536`. Dashboard must render cleanly at every tier — desktop-first design with mobile/tablet adaptations (sidebar collapses to drawer below `md`, queue panels stack vertically below `lg`).**
 
 ## Resolution log
 
@@ -37,3 +37,4 @@ These do not block the workspace. Each must be resolved before its named build c
 - 2026-05-11: Concurrent audio analyses cap → `STAGE2_PARALLEL_ANALYSES_PER_GEAR = {quiet: 0, normal: 1, turbo: 2}` (Stage 2 inner asyncio.Semaphore on CPU-bound librosa/Chromaprint work; Stage 1 stays bounded by BaseWorker batch; calibrated for 4c/8t i7-1165G7). Affected files: `services/validation-worker/app/config.py`.
 - 2026-05-11: Total expected library size → `LIBRARY_BUDGET_GB = 2000` (2 TB target; soft-warn at 80% / 1.6 TB; hard-stop at 95% / 1.9 TB). ~12-18 months of headroom at 500 tracks/day with one-canonical-version + 30-day archive policy. Affected files: `shared/validation/constants.py`.
 - 2026-05-11: Spectral cutoff thresholds → **`FLAC_SUSPICIOUS_CUTOFF_HZ = 17000`, `MP3_320_SUSPICIOUS_CUTOFF_HZ = 16000`**. Accept docx defaults (widely used in spek/audiochecker). Conservative enough that legitimately bandlimited tracks may be flagged for Stage 2, but Stage 2's full-spectrogram analysis distinguishes them from actual fake-FLACs. Affected files: `shared/validation/constants.py`.
+- 2026-05-12: Responsive breakpoints → Tailwind defaults `sm=640, md=768, lg=1024, xl=1280, 2xl=1536`. Dashboard renders cleanly at every tier; below `md` the sidebar becomes a slide-in drawer, below `lg` queue panels stack vertically. Affected files: `services/frontend/tailwind.config.ts` (Chain 10), all component layouts.

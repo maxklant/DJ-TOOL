@@ -9,7 +9,8 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, get_db_engine, get_redis
+from app.deps import get_db_engine, get_redis
+from app.main import app
 
 
 class _FakeRedisOK:

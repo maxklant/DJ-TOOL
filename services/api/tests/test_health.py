@@ -1,4 +1,5 @@
-from app.main import app, get_redis
+from app.deps import get_redis
+from app.main import app
 from tests.conftest import _FakeRedisFail
 
 

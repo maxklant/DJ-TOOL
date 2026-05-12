@@ -15,8 +15,8 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 | 7 | Scoring Engine | done | Score calculator, confidence-gap routing, uploader weighting |
 | 8 | Validation Pipeline | done | Stage 1 + Stage 2 audio validation, fake-FLAC, fingerprint trigger |
 | 9 | Metadata Intelligence | done | BPM, Camelot, waveform, fingerprint, dedup, export |
-| 10 | Frontend Foundation | in-progress | React shell, layout, websocket updates, theme |
-| 11 | Tinder Review UI | pending | Swipe cards, autoplay queue, keyboard, spectrogram |
+| 10 | Frontend Foundation | done | React shell, layout, websocket updates, theme |
+| 11 | Tinder Review UI | in-progress | Swipe cards, autoplay queue, keyboard, spectrogram |
 
 ## Sequencing rationale
 

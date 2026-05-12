@@ -1,99 +1,119 @@
-# Next-Chain Session Opener — Chain 10 (Frontend Foundation)
+# Next-Chain Session Opener — Chain 11 (Tinder Review UI)
 
-Paste or reference this file at the start of the Chain 10 session. It bundles:
+Paste or reference this file at the start of the Chain 11 session. It bundles:
 1. The standard session-bootstrap reminder.
-2. The single open-question blocker that must be resolved BEFORE writing code.
-3. Handoff context from Chain 9 — what backend artifacts the frontend will rely on.
+2. Open-question status (Chain 11 has none).
+3. Handoff context from Chain 10 — what frontend + backend artifacts Chain 11 builds on.
 
-> **This file is a rolling artifact.** It is rewritten at the end of each chain to brief the next chain. After Chain 10 completes, replace its contents with the Chain 11 opener.
+> **This file is a rolling artifact.** It is rewritten at the end of each chain to brief the next chain. Chain 11 is the final V1 build chain — when it completes, this file documents that and stops being rewritten.
 
 ---
 
 ## 1. Session bootstrap
 
 1. Read `CLAUDE_RULES.md` first.
-2. Run `/start-build-chain 10` — that prints the canonical required-context list and the chain-10 prompt body.
-3. **Resolve the open-question blocker BEFORE writing code:**
-   - **Responsive breakpoint targets (px):** Affects the layout grid + Tinder review UI sizing. Default proposal: `sm=640, md=768, lg=1024, xl=1280` (Tailwind defaults). Confirm or revise.
-4. Stay inside the chain-10 `## Out of scope` boundary (no review-card carousel logic — that's Chain 11).
+2. Run `/start-build-chain 11` — that prints the canonical required-context list and the chain-11 prompt body.
+3. **No open-question blockers** — every Chain-11 tuning item was resolved earlier (mix priorities, score scale, retry policy, archive retention, breakpoints). Start coding immediately.
+4. Stay inside the chain-11 `## Out of scope` boundary (no V2+ features like ML re-ranking, recommendation systems, transition intelligence — all explicitly excluded in MASTER_SPEC.md).
 5. End the session with the compression ritual from `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## 2. Chain-9 → Chain-10 handoff context
+## 2. Chain-10 → Chain-11 handoff context
 
 Things to know that aren't trivially derivable from reading the frozen specs.
 
-### 2a. What backend state the dashboard can read
+### 2a. The frontend skeleton Chain 11 builds on
 
-After Chain 9, the full pipeline writes Postgres rows that the dashboard joins for its views:
+Chain 10 landed `services/frontend/` with this shape:
 
-- **`tracks.status`** progresses through `discovered → normalized → searching → scored → downloading → downloaded → validating → pending_enrichment → enriching → fingerprinted → exported` (plus `rejected` and `failed_review` terminal off-paths). The hot-lane terminal is `pending_enrichment` (Tinder review unblocks here per ARCHITECTURE.md).
-- **`candidates`** rows have `score`, `confidence`, `bitrate`, `codec`, `filename`, `uploader` — the review queue's candidate list.
-- **`validations`** rows are stage=1 (always) + stage=2 (when Stage 1 flagged suspicious).
-- **`fingerprints`** rows always have one per processed track. `duplicate_of_track_id IS NOT NULL` marks a loser (archived); `IS NULL` marks a keeper.
-- **`downloads.archived_at`** + `delete_after` track the alternates-cleanup policy.
-- **`review_queue`** rows are written by scoring-worker (decision=review) and validation-worker Stage 2 (inconclusive).
+- **Layout shell** — `TopBar`, `Sidebar` (drawer below md), `Dashboard` (5-panel grid above lg, 2-col grid above md, active-panel-only below md). Already responsive — extend, don't replace.
+- **State** — Zustand stores at `src/store/{theme,shortcuts,ui}.ts`. Theme persists in localStorage. `useShortcutStore` is a global registry; every `useShortcut({key, label, handler})` populates the help overlay automatically — that's the natural place to register `←` / `→` / `↑`.
+- **Queries** — TanStack Query keys come from `src/api/client.ts`: `trackQueryKey(bucket)` per bucket, `gearQueryKey` for system gear. Backend WS invalidates these on every status-mutating event.
+- **API** — `src/api/types.ts` defines `Bucket`, `TrackSummary`, `WsFrame`. `src/api/client.ts` exposes `api.{listTracks,getTrack,getGear,setGear,waveformUrl}`.
 
-### 2b. BPM/key are in the audio file, not in Postgres
+### 2b. Existing api-service endpoints Chain 11 will extend
 
-Chain 9 documented this in `current-state.md` known-issues: WORKER_CONTRACTS.md said metadata-worker "updates `tracks` cache fields" but DATABASE_SCHEMA.md has no `tracks.bpm` / `tracks.camelot_key` columns. V1 stores them in the FLAC/MP3 tags via mutagen. The dashboard has three options:
+`services/api/app/routes/` has `system.py` (`/system/gear`) + `tracks.py` (`/tracks`, `/tracks/{id}`, `/tracks/{id}/waveform`). Chain 11 needs to add:
 
-1. **Read tags on-demand** when a track row is loaded — `from mutagen import File; File(path)["BPM"][0]`. Cheap enough at single-track scale; expensive in bulk-list views.
-2. **Read from the `metadata.enriched` event log** — every event carries `bpm` + `camelot_key`. The api-service can subscribe and cache in-memory.
-3. **Add `tracks.bpm` + `tracks.camelot_key` + `tracks.waveform_path` columns** — requires an arch-revision to DATABASE_SCHEMA.md. Reasonable if (1)/(2) are too slow.
+- `GET /tracks/{id}/candidates` — return the candidate list for the review card (the slskd hits that scoring-worker persisted). Read from `candidates` table joined on `tracks.id`, ordered by `score DESC`.
+- `POST /reviews/{review_queue_id}/decide` — body `{decision: "approve" | "reject" | "archive", candidate_id?: UUID}`. Mutates `review_queue.status='reviewed'` + `review_queue.decision` + `review_queue.reviewed_at`, and for `approve` flips the chosen candidate's `is_chosen` flag (new column — see 2c).
+- Optional: `GET /reviews/queue?limit=20` — server-driven pagination of the swipe deck so the dashboard doesn't load 200 candidates at once.
 
-For Chain 10's scaffolding (dashboard with no Tinder yet), pick whichever is fastest to build. The arch-revision is worth filing if it cuts joins materially.
+Both endpoints will need TanStack Query invalidation on the WS `review.requested` and (new) `review.decided` events.
 
-### 2c. Waveform peaks JSON
+### 2c. Schema gap that may need an arch-revision
 
-metadata-worker writes `<MUSIC_LIBRARY_PATH>/.waveforms/<track_id>.json` in Wavesurfer.js v2 format:
+`candidates` doesn't have an `is_chosen` boolean today. To record "this is the candidate the user picked in Tinder review," V1 needs either:
 
-```json
-{
-  "version": 2,
-  "channels": 1,
-  "sample_rate": 44100,
-  "samples_per_pixel": 256,
-  "bits": 32,
-  "length": N,
-  "data": [min0, max0, min1, max1, …]
-}
+1. **`candidates.is_chosen BOOLEAN DEFAULT FALSE`** — clean, denormalized, requires an arch-revision to `DATABASE_SCHEMA.md`.
+2. **Existing `review_queue.candidate_id` + new `review.decided` event** — no schema change, but the dashboard needs to JOIN review_queue → candidates → tracks on every read.
+3. **Backfill `downloads.candidate_id`** — already exists; the chosen candidate is "the one with a Download row." But this conflates approval-on-Tinder with the existing scoring-auto-approval path.
+
+Recommend (1) for explicitness; the migration is one column + one default. File the arch-revision early in the session.
+
+### 2d. Waveform rendering — the data is there, just wire Wavesurfer
+
+`metadata-worker` writes Wavesurfer.js v2 peaks JSON to `<MUSIC_LIBRARY_PATH>/.waveforms/<track_id>.json` (Chain 9). The api-service streams it at `GET /tracks/{id}/waveform` (Chain 10). Chain 11 mounts a `<Wavesurfer>` component on each review card:
+
+```tsx
+const url = api.waveformUrl(track.id);
+// Wavesurfer.js v7+ — load peaks JSON via fetch, pass as `peaks` prop.
 ```
 
-The dashboard either serves these statically (Vite + bind-mount) or via an api-service endpoint. Recommend the api-service path: `GET /tracks/<id>/waveform` reads the JSON and streams it; that way `.waveforms/` doesn't have to be publicly exposed.
+Don't decode the audio in-browser unless live playback is also needed. For autoplay-on-focus, fetch the file via `GET /tracks/{id}/audio` — that endpoint doesn't exist yet; either add it (streams from `downloads.file_path`) or render peaks only and play in a future iteration.
 
-### 2d. WebSocket gateway is implied by ARCHITECTURE.md but not yet built
+### 2e. Keyboard shortcuts
 
-`api-service` (Chain 1) has FastAPI + REST + `/health` but no websocket gateway yet. Chain 10 needs to add it. The chain prompt's success criteria say "real-time stream of `tracks.status` transitions" — the natural source is the Redis streams the workers publish to. Subscribe to all `queue:*` streams in the api-service, fan out via a per-client websocket, gated by an "is this track in the user's view?" filter.
+MASTER_SPEC requires:
+- `→` / `ArrowRight`: approve
+- `←` / `ArrowLeft`: reject
+- `↑` / `ArrowUp`: archive as alternate
 
-### 2e. Gear lever UI hook
+All three register via `useShortcut(...)` in the review-card component. The help overlay (`?`) auto-populates from the registry, so the bindings appear there without any extra glue.
 
-The `system:gear` Redis key already exists (Chain 3) — `GearLever.set_gear("quiet"|"normal"|"turbo")`. The dashboard needs a REST endpoint to read+write it. Standard convention: `GET /system/gear` and `PUT /system/gear`. Workers re-read the key per tick / per acquire (Chain 8's `_ReplaceableSemaphore`), so toggling from the dashboard takes effect within a few seconds without restarting anything.
+Watch out: the existing `useGlobalShortcuts` filters keystrokes when the target is an `<input>`. The review card doesn't have inputs, so arrow keys propagate fine. If you add a comment field later, register it under a `scope` and gate dispatch on `useUiStore.activeBucket === 'review'`.
 
-### 2f. No docker-compose entries for any worker yet
+### 2f. WebSocket events Chain 11 adds
 
-Eight workers without compose entries: normalization-worker, search-worker, scoring-worker, download-worker, validation-worker (×2 stages), metadata-worker, fingerprint-worker, export-worker. Chain 10 could land them all at once OR continue the deferral and let Chain 11 finalize. The user's preference will decide. Until they're wired up, the docker-compose stack is `redis + postgres + api` only — workers run via `python -m app` from their service directory.
+The hub already fans out `review.requested` (Chain 7). Chain 11 should:
+- Emit `review.decided` (new event type) when the user swipes — payload `{review_queue_id, track_id, decision, candidate_id?}`. Register it in `EVENT_SCHEMAS.md` (arch-revision needed).
+- Add `"queue:review.decided"` to `DASHBOARD_STREAMS` in `services/api/app/ws/gateway.py`.
+- Add `"review.decided"` to `STATUS_MUTATING_EVENTS` in `services/frontend/src/hooks/useWebSocket.ts`.
 
-`EXPORT_PATH`, `MUSIC_LIBRARY_PATH`, `ARCHIVE_PATH`, `SLSKD_HOST`, `SLSKD_API_KEY` must be set in `.env` before the corresponding worker starts. The frontend doesn't need any of them.
+This closes the loop: a swipe in one browser tab updates the queue panels in every other tab.
 
-### 2g. Auth scope
+### 2g. Deferred ops work — still deferred
 
-V1 is single-user / single-machine — no auth on the dashboard. ARCHITECTURE.md notes "Remote dashboard: api-service is already FastAPI/REST/websocket; add a public reverse proxy" as a V2+ expansion path. Chain 10 should NOT add auth, OAuth, JWT, etc. Document the V2 expansion in CLAUDE_RULES.md if it isn't already.
+`docker-compose.yml` has eight workers without compose entries. Chain 11 can finish that wiring as a coda or leave it for a follow-up ops pass. The frontend doesn't depend on compose entries; workers can still run via `python -m app` from each `services/*-worker/`.
 
-### 2h. Existing api-service layout to extend
+### 2h. End-to-end live data path is unverified
 
-`services/api/` already has FastAPI + alembic + `/health`. Chain 10 extends it (doesn't replace) and adds a frontend project (likely `services/frontend/` per ARCHITECTURE.md). The frontend stack from MASTER_SPEC.md: React + TypeScript + Tailwind + Framer Motion + Zustand + TanStack Query + Wavesurfer.js.
+Chain 10 ran unit + component tests but no live `XADD` + dashboard smoke test. Before adding the Tinder layer, do this once:
 
-### 2i. Test infrastructure for frontend
+```powershell
+docker compose up -d redis postgres
+cd services/api && ../../.venv/Scripts/uvicorn.exe app.main:app --reload --port 8000
+# new terminal
+cd services/frontend && npm run dev
+# new terminal — fire a track.discovered event
+redis-cli XADD queue:track.discovered '*' event_type track.discovered lane hot event_id $(uuidgen) payload '{...}'
+```
 
-`dj_tool_test` Postgres database is shared across all backend suites. For the frontend, recommend `vitest` + `@testing-library/react` (matches the existing `pytest` convention of fast deterministic tests). Playwright for end-to-end is the V2 path; Chain 10 stays with unit/component tests.
+The Pending panel should refetch within ~1s. If not, debug WS invalidation before continuing.
+
+### 2i. Tinder review UX details from MASTER_SPEC + DOMAIN_RULES
+
+- **Card stack:** show 1 review card at a time; deck of upcoming cards faintly visible behind.
+- **Per card:** track artist + title (top), candidate list sorted by score (middle, scrollable), waveform of the top candidate (bottom).
+- **Swipe gestures:** Framer Motion `dragConstraints` + a swipe-threshold; tapping the keyboard shortcut also animates the card off-screen in the gesture direction.
+- **Autoplay queue (V2-shaped, V1-optional):** preload the next card's waveform while the current one is being decided. Don't auto-advance — leave that for the user.
 
 ---
 
 ## 3. Hard reminders (from CLAUDE_RULES.md)
 
-- Do not modify any file with `status: frozen` in its YAML frontmatter without an explicit `arch-revision:` commit. (The tracks-bpm-column question is a candidate.)
-- Stay inside the chain's `## Out of scope (DO NOT TOUCH)` block. Chain 10's out-of-scope is: Tinder review UI (Chain 11), backend DSP changes, Rekordbox XML export (V2).
+- Do not modify any file with `status: frozen` in its YAML frontmatter without an explicit `arch-revision:` commit. (The `candidates.is_chosen` column and the new `review.decided` event are both arch-revision candidates.)
+- Stay inside the chain's `## Out of scope (DO NOT TOUCH)` block. Chain 11's out-of-scope is: ML re-ranking, recommendation systems, transition intelligence, advanced cue-point AI, native mobile, auth.
 - Output diffs for existing files; full content only for new files.
 - End the session with the compression prompt and update `current-state.md` per the ritual.

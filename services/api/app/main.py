@@ -5,10 +5,14 @@ from typing import AsyncIterator
 
 import redis.asyncio as redis_asyncio
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.deps import get_db_engine, get_redis
 from app.logging_setup import configure_logging
+from app.routes import system_router, tracks_router
+from app.ws import WebSocketHub, register_ws_routes
 from db.migrations import upgrade_to_head
 from db.session import dispose_engine, get_engine
 from shared.config import get_settings
@@ -33,10 +37,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.redis_url, decode_responses=True
     )
     app.state.db_engine = get_engine()
+    app.state.ws_hub = WebSocketHub(app.state.redis)
+    await app.state.ws_hub.start()
     logger.info("api startup complete")
     try:
         yield
     finally:
+        try:
+            await app.state.ws_hub.stop()
+        except Exception:
+            logger.exception("ws hub stop failed")
         try:
             await app.state.redis.aclose()
         except Exception:
@@ -50,13 +60,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="dj-tool api", lifespan=lifespan)
 
+# CORS for the Vite dev server (and any future frontend host). V1 is
+# single-user / single-machine — the api-service is not exposed publicly.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-def get_redis(request: Request):
-    return request.app.state.redis
-
-
-def get_db_engine(request: Request):
-    return request.app.state.db_engine
+app.include_router(system_router)
+app.include_router(tracks_router)
+register_ws_routes(app)
 
 
 async def _check_redis(client) -> str:
