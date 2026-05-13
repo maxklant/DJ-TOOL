@@ -52,3 +52,47 @@ export interface WsFrame {
   event_id: string | null;
   data: Record<string, unknown>;
 }
+
+// Review queue — Chain 11.
+
+export interface ReviewCandidate {
+  id: string;
+  uploader: string;
+  filename: string;
+  bitrate: number | null;
+  codec: string | null;
+  score: number;
+  confidence: number;
+}
+
+export interface ReviewItem {
+  review_id: string;
+  track_id: string;
+  artist: string;
+  title: string;
+  duration_ms: number;
+  mix_type: string;
+  reason: string;
+  status: string;
+  queued_at: string;
+  score: number;
+  candidate: ReviewCandidate;
+}
+
+export interface ReviewList {
+  total: number;
+  items: ReviewItem[];
+}
+
+export interface ReviewDetail extends ReviewItem {
+  alternates: ReviewCandidate[];
+}
+
+export interface ReviewActionResult {
+  review_id: string;
+  decision: "approved" | "rejected" | "archived";
+  next_review_id: string | null;
+  track_status: string;
+}
+
+export type View = "dashboard" | "review";
