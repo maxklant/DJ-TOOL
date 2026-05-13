@@ -96,13 +96,15 @@ def _restore_metadata(patches):
 @pytest.fixture
 async def sm():
     patches = _patch_metadata_for_sqlite()
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    sm = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
-    yield sm
-    await engine.dispose()
-    _restore_metadata(patches)
+    try:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        sm = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+        yield sm
+        await engine.dispose()
+    finally:
+        _restore_metadata(patches)
 
 
 async def _seed_review(sm) -> tuple[uuid.UUID, uuid.UUID, list[uuid.UUID]]:
@@ -254,3 +256,56 @@ async def test_next_unreviewed_candidate_returns_highest_unused(sm):
         nxt = await next_unreviewed_candidate(s, track_id=tr_id, excluding={cand_ids[0]})
         assert nxt is not None
         assert nxt.id == cand_ids[1]
+
+
+@pytest.mark.asyncio
+async def test_reject_is_idempotent(sm):
+    from sqlalchemy import select
+    rid, tr_id, _ = await _seed_review(sm)
+    async with sm() as s:
+        await reject_review(s, review_id=rid, now=lambda: datetime.now(timezone.utc))
+        await s.commit()
+    async with sm() as s:
+        result = await reject_review(s, review_id=rid, now=lambda: datetime.now(timezone.utc))
+        await s.commit()
+    assert result.decision == "rejected"
+    async with sm() as s:
+        track = (await s.execute(select(Track).where(Track.id == tr_id))).scalar_one()
+        assert track.status == TrackStatus.REJECTED
+
+
+@pytest.mark.asyncio
+async def test_archive_is_idempotent(sm):
+    from sqlalchemy import select
+    rid, _, _ = await _seed_review(sm)
+    async with sm() as s:
+        await archive_review(s, review_id=rid, now=lambda: datetime.now(timezone.utc))
+        await s.commit()
+    async with sm() as s:
+        rows_before = (await s.execute(
+            select(ReviewQueueEntry).order_by(ReviewQueueEntry.queued_at)
+        )).scalars().all()
+        count_before = len(rows_before)
+    async with sm() as s:
+        result = await archive_review(s, review_id=rid, now=lambda: datetime.now(timezone.utc))
+        await s.commit()
+    assert result.decision == "archived"
+    async with sm() as s:
+        rows_after = (await s.execute(
+            select(ReviewQueueEntry).order_by(ReviewQueueEntry.queued_at)
+        )).scalars().all()
+    # Idempotent archive must NOT insert another re-queue row.
+    assert len(rows_after) == count_before
+
+
+@pytest.mark.asyncio
+async def test_approve_after_reject_raises_conflict(sm):
+    rid, _, _ = await _seed_review(sm)
+    pub = _Pub()
+    async with sm() as s:
+        await reject_review(s, review_id=rid, now=lambda: datetime.now(timezone.utc))
+        await s.commit()
+    async with sm() as s:
+        with pytest.raises(ValueError, match="already decided as 'rejected'"):
+            await approve_review(s, pub, review_id=rid, now=lambda: datetime.now(timezone.utc))
+    assert pub.published == []

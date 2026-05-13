@@ -69,11 +69,20 @@ async def approve_review(
     review_id: uuid.UUID,
     now: Callable[[], datetime] = _utcnow,
 ) -> ReviewActionResult:
+    """Approve a review queue row and emit a candidate.scored event.
+
+    Note: track.status is NOT modified here. The download-worker advances it
+    (SCORED → DOWNLOADING) after consuming the emitted `candidate.scored` event.
+    """
     rq = await _load_review(session, review_id)
-    if rq.status == "reviewed" and rq.decision == "approved":
-        track = await session.get(Track, rq.track_id)
-        return ReviewActionResult(
-            review_id=review_id, decision="approved", track_status=track.status.value,
+    if rq.status == "reviewed":
+        if rq.decision == "approved":
+            track = await session.get(Track, rq.track_id)
+            return ReviewActionResult(
+                review_id=review_id, decision="approved", track_status=track.status.value,
+            )
+        raise ValueError(
+            f"review {review_id} already decided as '{rq.decision}'; cannot approve"
         )
     if rq.candidate_id is None:
         raise ValueError("approve_review: review row has no candidate_id")
@@ -85,7 +94,9 @@ async def approve_review(
     rq.status = "reviewed"
     rq.decision = "approved"
     rq.reviewed_at = now()
-    await session.flush()
+
+    track = await session.get(Track, rq.track_id)
+    track_status = track.status.value  # capture before commit while track is attached
 
     event = CandidateScored(
         event_id=derive_review_event_id("candidate.scored", review_id),
@@ -99,15 +110,15 @@ async def approve_review(
         decision="auto",
         gap_to_runner_up=0.0,
     )
-    await publisher.publish(event)
+    await session.commit()           # commit FIRST
+    await publisher.publish(event)   # then publish
     logger.info(
         "review_approved",
         extra={"review_id": str(review_id), "candidate_id": str(candidate.id)},
     )
 
-    track = await session.get(Track, rq.track_id)
     return ReviewActionResult(
-        review_id=review_id, decision="approved", track_status=track.status.value,
+        review_id=review_id, decision="approved", track_status=track_status,
     )
 
 
@@ -118,18 +129,25 @@ async def reject_review(
     now: Callable[[], datetime] = _utcnow,
 ) -> ReviewActionResult:
     rq = await _load_review(session, review_id)
-    if rq.status == "reviewed" and rq.decision == "rejected":
-        track = await session.get(Track, rq.track_id)
-        return ReviewActionResult(
-            review_id=review_id, decision="rejected", track_status=track.status.value,
+    if rq.status == "reviewed":
+        if rq.decision == "rejected":
+            track = await session.get(Track, rq.track_id)
+            return ReviewActionResult(
+                review_id=review_id, decision="rejected", track_status=track.status.value,
+            )
+        raise ValueError(
+            f"review {review_id} already decided as '{rq.decision}'; cannot reject"
         )
     rq.status = "reviewed"
     rq.decision = "rejected"
     rq.reviewed_at = now()
     track = await session.get(Track, rq.track_id)
     track.status = TrackStatus.REJECTED
-    await session.flush()
-    logger.info("review_rejected", extra={"review_id": str(review_id)})
+    await session.commit()
+    logger.info(
+        "review_rejected",
+        extra={"review_id": str(review_id), "track_id": str(rq.track_id)},
+    )
     return ReviewActionResult(
         review_id=review_id, decision="rejected", track_status=track.status.value,
     )
@@ -142,12 +160,20 @@ async def archive_review(
     now: Callable[[], datetime] = _utcnow,
 ) -> ReviewActionResult:
     rq = await _load_review(session, review_id)
-    if rq.status == "reviewed" and rq.decision == "archived":
-        track = await session.get(Track, rq.track_id)
-        return ReviewActionResult(
-            review_id=review_id, decision="archived", track_status=track.status.value,
+    if rq.status == "reviewed":
+        if rq.decision == "archived":
+            track = await session.get(Track, rq.track_id)
+            return ReviewActionResult(
+                review_id=review_id, decision="archived", track_status=track.status.value,
+            )
+        raise ValueError(
+            f"review {review_id} already decided as '{rq.decision}'; cannot archive"
         )
 
+    # `_used_candidate_ids` must be called BEFORE the flush that marks the
+    # current row reviewed/archived. At this point the current row is still
+    # 'pending' in the DB, so its candidate_id WILL appear in the result —
+    # the manual `used.add(rq.candidate_id)` below is just belt-and-suspenders.
     used = await _used_candidate_ids(session, track_id=rq.track_id)
     if rq.candidate_id is not None:
         used.add(rq.candidate_id)
@@ -188,6 +214,7 @@ async def archive_review(
             },
         )
 
+    await session.commit()
     return ReviewActionResult(
         review_id=review_id,
         decision="archived",
