@@ -62,7 +62,7 @@ async def get_spectrogram(
         try:
             generate_spectrogram(audio_path, cache_path)
         except Exception as exc:
-            logger.exception("spectrogram_render_failed", extra={"track_id": str(track_id)})
+            logger.exception("spectrogram_render_failed", extra={"track_id": str(track_id), "err": str(exc)})
             raise HTTPException(status_code=500, detail="spectrogram render failed") from exc
 
     return FileResponse(cache_path, media_type="image/png")

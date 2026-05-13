@@ -116,3 +116,33 @@ def test_spectrogram_renders_on_cache_miss(monkeypatch, tmp_path):
     assert resp.status_code == 200
     assert resp.content.startswith(b"\x89PNG")
     assert cache_png.exists()
+
+
+def test_spectrogram_500_on_render_failure(monkeypatch, tmp_path):
+    track_id = uuid.uuid4()
+    audio = tmp_path / "audio.flac"
+    audio.write_bytes(b"audio")
+
+    monkeypatch.setattr(
+        "app.routes.spectrogram.get_settings",
+        lambda: SimpleNamespace(music_library_path=str(tmp_path)),
+    )
+    with patch(
+        "app.routes.spectrogram.generate_spectrogram",
+        side_effect=RuntimeError("librosa exploded"),
+    ):
+        client = _client_with(_FakeSession(download_path=str(audio)))
+        resp = client.get(f"/tracks/{track_id}/spectrogram")
+    assert resp.status_code == 500
+
+
+def test_spectrogram_404_when_audio_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "app.routes.spectrogram.get_settings",
+        lambda: SimpleNamespace(music_library_path=str(tmp_path)),
+    )
+    # file_path points to a non-existent location on disk
+    client = _client_with(_FakeSession(download_path=str(tmp_path / "missing.flac")))
+    resp = client.get(f"/tracks/{uuid.uuid4()}/spectrogram")
+    assert resp.status_code == 404
+    assert "audio file missing" in resp.json()["detail"]
