@@ -22,17 +22,26 @@ const BUCKET_ACCENT: Record<Bucket, string> = {
 function NavList({ onClick }: { onClick?: () => void }) {
   const active = useUiStore((s) => s.activeBucket);
   const setActive = useUiStore((s) => s.setActiveBucket);
+  const view = useUiStore((s) => s.view);
+  const setView = useUiStore((s) => s.setView);
 
   return (
     <nav className="space-y-1" aria-label="Queue panels">
       {BUCKETS.map((bucket) => {
-        const isActive = bucket === active;
+        // The Review bucket is "active" only when the review view is mounted;
+        // the other buckets are active when selected AND the dashboard view
+        // is mounted. This keeps the rail honest about what the user sees.
+        const isReview = bucket === "review";
+        const isActive = isReview
+          ? view === "review"
+          : bucket === active && view === "dashboard";
         return (
           <button
             key={bucket}
             type="button"
             onClick={() => {
               setActive(bucket);
+              setView(isReview ? "review" : "dashboard");
               onClick?.();
             }}
             className={
