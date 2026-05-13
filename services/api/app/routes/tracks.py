@@ -167,3 +167,32 @@ async def get_waveform(track_id: UUID) -> dict:
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("waveform_read_failed", extra={"path": str(path), "err": str(exc)})
         raise HTTPException(status_code=500, detail="waveform read failed") from exc
+
+
+@router.get("/{track_id}/audio")
+async def get_audio(
+    track_id: UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    """Stream the canonical downloaded audio file for this track.
+
+    Returns 404 if no download exists. Used by the review UI's WaveformPlayer
+    so the browser can decode the file for playback while WaveSurfer renders
+    the precomputed peaks for the visualization.
+    """
+    from db.models import Download
+
+    stmt = (
+        select(Download)
+        .where(Download.track_id == track_id)
+        .order_by(Download.downloaded_at.desc())
+        .limit(1)
+    )
+    download = (await session.execute(stmt)).scalar_one_or_none()
+    if download is None or not download.file_path:
+        raise HTTPException(status_code=404, detail="no download for track")
+    audio_path = Path(download.file_path)
+    if not audio_path.exists():
+        raise HTTPException(status_code=404, detail="audio file missing on disk")
+    from fastapi.responses import FileResponse
+    return FileResponse(audio_path)

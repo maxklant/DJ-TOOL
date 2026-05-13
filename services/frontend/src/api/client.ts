@@ -55,6 +55,7 @@ export const api = {
     jsonPut<GearState, { gear: GearState["gear"] }>("/system/gear", { gear }),
   waveformUrl: (id: string) => `${BASE}/tracks/${id}/waveform`,
   spectrogramUrl: (id: string) => `${BASE}/tracks/${id}/spectrogram`,
+  audioUrl: (id: string) => `${BASE}/tracks/${id}/audio`,
 
   listReview: (limit = 50) => jsonGet<ReviewList>(`/review?limit=${limit}`),
   getReview: (id: string) => jsonGet<ReviewDetail>(`/review/${id}`),
