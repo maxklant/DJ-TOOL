@@ -1,7 +1,7 @@
 ---
 chain: 11
 name: tinder-review-ui
-status: ready
+status: done
 budget_tokens: 2000
 ---
 
