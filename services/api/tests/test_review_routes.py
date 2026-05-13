@@ -195,3 +195,14 @@ def test_post_action_cross_decision_conflict_is_409():
     ):
         resp = client.post(f"/review/{uuid.uuid4()}/approve")
     assert resp.status_code == 409
+
+
+def test_post_action_value_error_other_is_400():
+    session = _FakeSession()
+    client = _client_with(session)
+    with patch(
+        "app.routes.review.approve_review",
+        new=AsyncMock(side_effect=ValueError("approve_review: review row has no candidate_id")),
+    ):
+        resp = client.post(f"/review/{uuid.uuid4()}/approve")
+    assert resp.status_code == 400

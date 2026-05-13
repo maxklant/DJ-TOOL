@@ -67,6 +67,8 @@ class ReviewItem(BaseModel):
     reason: str
     status: str
     queued_at: datetime
+    # Mirrors candidate.score for frontend convenience. Always identical to
+    # candidate.score — set from the same source in `_build_item`.
     score: int
     candidate: ReviewCandidate
 
@@ -173,11 +175,11 @@ def _publisher(redis=Depends(get_redis)) -> EventPublisher:
 
 
 def _map_action_error(exc: Exception) -> HTTPException:
-    """Translate action-function exceptions to HTTP responses.
+    """Map review-action exceptions to HTTP responses.
 
-    LookupError → 404 (review row or candidate missing)
-    ValueError on "already decided" → 409 Conflict
-    ValueError otherwise → 400 Bad Request
+    Substring match on `"already decided"` couples this to error-message
+    formats in `app.services.review_actions` (`approve_review`, etc.).
+    Keep both in sync.
     """
     if isinstance(exc, LookupError):
         return HTTPException(status_code=404, detail=str(exc))
@@ -185,8 +187,7 @@ def _map_action_error(exc: Exception) -> HTTPException:
         if "already decided" in str(exc):
             return HTTPException(status_code=409, detail=str(exc))
         return HTTPException(status_code=400, detail=str(exc))
-    # Unknown — re-raise as 500 implicit.
-    return HTTPException(status_code=500, detail=str(exc))
+    raise exc  # unexpected — let FastAPI surface as 500
 
 
 @router.post("/{review_id}/approve", response_model=ReviewActionResult)
