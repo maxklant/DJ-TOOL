@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from app.services.spectrogram import generate_spectrogram
@@ -42,5 +43,13 @@ def test_generate_spectrogram_overwrites_existing(tmp_path):
     # Second call must not crash and must produce a file of the same shape.
     generate_spectrogram(audio, out)
     assert out.stat().st_size > 0
-    # Allow size variance from antialiasing — just assert non-trivial output.
-    assert abs(out.stat().st_size - first) < first  # within 100%
+    # Antialiasing makes the byte count vary slightly between renders.
+    # A 10% tolerance catches dramatic regressions while accommodating noise.
+    assert abs(out.stat().st_size - first) < first * 0.10
+
+
+def test_generate_spectrogram_raises_on_empty_audio(tmp_path):
+    audio = tmp_path / "empty.wav"
+    sf.write(str(audio), np.array([], dtype=np.float32), 22050)
+    with pytest.raises(ValueError, match="empty audio"):
+        generate_spectrogram(audio, tmp_path / "out.png")

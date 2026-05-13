@@ -40,11 +40,13 @@ def generate_spectrogram(audio_path: Path, out_path: Path) -> None:
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(6, 2), dpi=100)
-    ax.imshow(mel_db, aspect="auto", origin="lower", cmap="magma")
-    ax.set_axis_off()
-    fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
-    fig.savefig(out_path, format="png", facecolor="black")
-    plt.close(fig)
+    try:
+        ax.imshow(mel_db, aspect="auto", origin="lower", cmap="magma")
+        ax.set_axis_off()
+        fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
+        fig.savefig(out_path, format="png", facecolor="black")
+    finally:
+        plt.close(fig)
 
     logger.info(
         "spectrogram_generated",
