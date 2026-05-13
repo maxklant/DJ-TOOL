@@ -43,7 +43,8 @@ describe("SwipeCard", () => {
     expect(screen.getByText("Extended")).toBeInTheDocument();
     expect(screen.getByText("92")).toBeInTheDocument();
     expect(screen.getByText(/fineuploader/i)).toBeInTheDocument();
-    expect(screen.getByText(/flac/i)).toBeInTheDocument();
+    // Codec span is independently surfaced (separate from the filename text).
+    expect(screen.getByTestId("codec")).toHaveTextContent("flac");
     expect(screen.getByTestId("player-slot")).toBeInTheDocument();
   });
 

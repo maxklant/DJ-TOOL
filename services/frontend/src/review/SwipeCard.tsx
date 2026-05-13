@@ -107,6 +107,8 @@ export function SwipeCard({ item, onApprove, onReject, onArchive, children }: Pr
         <p className="mt-1 text-neutral-500">
           <span className="font-medium">{item.candidate.uploader}</span>
           {" · "}
+          <span data-testid="codec" className="uppercase">{item.candidate.codec ?? "?"}</span>
+          {" · "}
           <span>{item.candidate.bitrate ?? "?"} kbps</span>
         </p>
       </div>
