@@ -96,3 +96,19 @@ export interface ReviewActionResult {
 }
 
 export type View = "dashboard" | "review";
+
+// Ingest — POST /ingest/spotify.
+
+export interface SpotifyIngestRequest {
+  playlist: string;
+}
+
+export interface SpotifyIngestResponse {
+  playlist_id: string;
+  spotify_id: string;
+  name: string;
+  track_count: number;
+  new_track_count: number;
+  snapshot_changed: boolean;
+  emitted_events: number;
+}

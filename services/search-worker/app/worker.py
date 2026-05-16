@@ -176,6 +176,7 @@ class SearchWorker(BaseWorker[TrackNormalized]):
                         track_id=event.track_id,
                         uploader=f.uploader,
                         filename=f.filename,
+                        size=f.size,
                         bitrate=f.bitrate,
                         codec=infer_codec(f.filename),
                         # Score/confidence are placeholders — scoring-worker

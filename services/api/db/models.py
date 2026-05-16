@@ -129,6 +129,7 @@ class Candidate(Base):
     )
     uploader: Mapped[str] = mapped_column(Text, nullable=False)
     filename: Mapped[str] = mapped_column(Text, nullable=False)
+    size: Mapped[Optional[int]] = mapped_column(BigInteger)
     bitrate: Mapped[Optional[int]] = mapped_column(Integer)
     codec: Mapped[Optional[str]] = mapped_column(Text)
     score: Mapped[int] = mapped_column(Integer, nullable=False)

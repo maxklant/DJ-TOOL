@@ -203,11 +203,13 @@ async def test_handle_persists_candidates_with_uploader_filename_bitrate_codec(
     assert flac.uploader == "good_uploader"
     assert flac.codec == "flac"
     assert flac.bitrate is None
+    assert flac.size == 50_000_000  # make_slskd_file default; slskd-reported
     assert flac.score == 0  # scoring-worker fills in later
     assert flac.confidence == pytest.approx(0.0)
     mp3 = by_filename["Deadmau5 - Strobe (Club Mix).mp3"]
     assert mp3.codec == "mp3"
     assert mp3.bitrate == 320
+    assert mp3.size == 50_000_000
 
 
 async def test_handle_runs_all_five_queries_when_below_early_stop(

@@ -7,14 +7,18 @@ Subclasses declare:
     handle(event) async                      domain logic; raise to retry
 
 Per-tick loop:
-    1. Acquire a gear-lever slot for LANE; if cap exceeded, sleep
-       GEAR_BACKOFF_SECONDS (interruptible by stop()) and return.
-    2. Re-process pending messages for this consumer whose retry backoff
-       has elapsed (PEL + retry-scheduler check).
-    3. Read up to DEFAULT_BATCH new messages (block up to DEFAULT_BLOCK_MS).
-    4. For each message: parse -> handle. Success: ack + clear retry hash.
-       Handler exception: schedule retry; on exhaustion (3 attempts) push
-       to DLQ + ack + clear. Parse failure: DLQ + ack (don't block stream).
+    1. Read this consumer's PEL, then read up to DEFAULT_BATCH new messages
+       (block up to DEFAULT_BLOCK_MS) — WITHOUT holding a gear slot, so an
+       idle worker blocked on an empty stream cannot starve a worker that
+       has real work.
+    2. If both reads came back empty, return without touching the gear lever.
+    3. Acquire a gear-lever slot for LANE; if cap exceeded, sleep
+       GEAR_BACKOFF_SECONDS (interruptible by stop()) and return — the
+       already-read messages stay in the PEL and are picked up next tick.
+    4. Process the due PEL entries, then the new messages: parse -> handle.
+       Success: ack + clear retry hash. Handler exception: schedule retry;
+       on exhaustion (3 attempts) push to DLQ + ack + clear. Parse failure:
+       DLQ + ack (don't block stream).
     5. Release the gear slot.
 
 Idempotency: workers MUST be safe to re-process the same event_id; replay
@@ -126,6 +130,25 @@ class BaseWorker(ABC, Generic[EventT]):
     # ------------------------------------------------------------------ loop
 
     async def _tick(self, *, block_ms: int) -> int:
+        # Read BEFORE contending for a gear slot. A worker blocking on an empty
+        # stream must not occupy a slot — otherwise idle workers starve the
+        # workers that actually have messages to process. The gear cap then
+        # genuinely limits *concurrent processing*, which is its intent.
+        #
+        # Messages read here are in this consumer's PEL. If the slot acquire
+        # fails, they are simply left there: the next tick's read_pending picks
+        # them up, and RetryScheduler.is_due() returns True for never-scheduled
+        # events, so they are processed normally — no message is orphaned.
+        #
+        # Read pending FIRST: consumer.read() (XREADGROUP '>') adds the new
+        # messages to the PEL, so reading pending afterwards would return them
+        # again and double-process. Pending-first keeps the two sets disjoint.
+        pending = await self.consumer.read_pending(count=self.batch)
+        new_messages = await self.consumer.read(count=self.batch, block_ms=block_ms)
+
+        if not new_messages and not pending:
+            return 0
+
         if not await self.gear.try_acquire(self.LANE):
             logger.info(
                 "gear_cap_exceeded",
@@ -135,10 +158,7 @@ class BaseWorker(ABC, Generic[EventT]):
             return 0
 
         try:
-            n_pending = await self._process_pending_due()
-            new_messages = await self.consumer.read(
-                count=self.batch, block_ms=block_ms
-            )
+            n_pending = await self._process_pending(pending)
             for msg in new_messages:
                 await self._process(msg)
             return n_pending + len(new_messages)
@@ -146,8 +166,12 @@ class BaseWorker(ABC, Generic[EventT]):
             await self.gear.release(self.LANE)
 
     async def _process_pending_due(self) -> int:
-        """Re-process this consumer's PEL entries whose backoff has elapsed."""
+        """Read this consumer's PEL and process entries whose backoff elapsed."""
         pending = await self.consumer.read_pending(count=self.batch)
+        return await self._process_pending(pending)
+
+    async def _process_pending(self, pending: list[ParsedMessage]) -> int:
+        """Process the due entries from an already-read PEL batch."""
         if not pending:
             return 0
         processed = 0

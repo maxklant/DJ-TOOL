@@ -11,7 +11,13 @@ from sqlalchemy import text
 
 from app.deps import get_db_engine, get_redis
 from app.logging_setup import configure_logging
-from app.routes import review_router, spectrogram_router, system_router, tracks_router
+from app.routes import (
+    ingest_router,
+    review_router,
+    spectrogram_router,
+    system_router,
+    tracks_router,
+)
 from app.ws import WebSocketHub, register_ws_routes
 from db.migrations import upgrade_to_head
 from db.session import dispose_engine, get_engine
@@ -74,6 +80,7 @@ app.include_router(system_router)
 app.include_router(tracks_router)
 app.include_router(spectrogram_router)
 app.include_router(review_router)
+app.include_router(ingest_router)
 register_ws_routes(app)
 
 

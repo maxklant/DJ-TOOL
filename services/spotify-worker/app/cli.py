@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 import httpx
 import redis.asyncio as redis_asyncio
 
-from app.auth import (
+from shared.spotify_ingest.auth import (
     DEFAULT_SCOPES,
     SpotifyAuthError,
     TokenManager,
@@ -25,11 +25,11 @@ from app.auth import (
     build_authorize_url,
     exchange_code_for_tokens,
 )
-from app.ingestion import (
+from shared.spotify_ingest.ingestion import (
     PlaylistIngestionService,
     parse_playlist_id,
 )
-from app.spotify_client import (
+from shared.spotify_ingest.spotify_client import (
     PlaylistNotFoundError,
     PlaylistTooLarge,
     SpotifyClient,

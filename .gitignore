@@ -7,6 +7,9 @@ Thumbs.db
 .DS_Store
 desktop.ini
 
+# Cygwin / Git Bash crash dumps
+*.stackdump
+
 # Editor / IDE
 .vscode/
 .idea/
@@ -39,6 +42,9 @@ build/
 # Secrets / local env
 .env
 .env.local
+
+# Runtime data (spotify OAuth tokens, etc.)
+/data/
 
 # Backups
 /backups/

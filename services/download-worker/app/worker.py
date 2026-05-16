@@ -212,9 +212,19 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                 file_path: Optional[str] = existing.file_path
                 filesize = existing.filesize or 0
                 hash_sha256 = existing.hash_sha256 or ""
+                uploader = ""
+                filename = ""
+                size = 0
             else:
-                # First-run path: advance status, snapshot the candidate
-                # fields we need outside the session, then do the transfer.
+                # First-run / retry path. Snapshot the candidate fields the
+                # transfer needs BEFORE the commit/rollback below: rollback
+                # expires every ORM object in the session (regardless of
+                # expire_on_commit), and a lazy reload of an expired attribute
+                # is implicit sync IO that the async engine rejects with
+                # MissingGreenlet.
+                uploader = candidate.uploader
+                filename = candidate.filename
+                size = candidate.size or 0
                 if track.status == TrackStatus.SCORED:
                     track.status = TrackStatus.DOWNLOADING
                     await session.commit()
@@ -224,17 +234,24 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                 filesize = 0
                 hash_sha256 = ""
 
-            uploader = candidate.uploader
-            filename = candidate.filename
-
         # --- slskd transfer (no DB session held) ----------------------------
         if existing is None:
+            logger.info(
+                "download_starting",
+                extra={
+                    "track_id": str(event.track_id),
+                    "candidate_id": str(event.candidate_id),
+                    "uploader": uploader,
+                    "file_name": filename,
+                    "size": size,
+                },
+            )
             cap = await self._current_concurrency_cap()
             async with self._transfer_semaphore.slot(cap):
                 local_path = await self._slskd.download(
                     uploader=uploader,
                     filename=filename,
-                    size=0,  # we don't currently persist slskd-reported size
+                    size=size,  # slskd aborts the transfer on a size mismatch
                     timeout_s=self._transfer_timeout_s,
                 )
 

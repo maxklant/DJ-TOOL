@@ -14,8 +14,8 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select
 
-from app.ingestion import PlaylistIngestionService, parse_playlist_id
-from app.spotify_client import PlaylistTooLarge
+from shared.spotify_ingest.ingestion import PlaylistIngestionService, parse_playlist_id
+from shared.spotify_ingest.spotify_client import PlaylistTooLarge
 from db.models import Playlist, Track
 from shared.queue.publisher import EventPublisher
 from tests.conftest import FakeSpotifyClient, make_playlist_meta, make_track_item

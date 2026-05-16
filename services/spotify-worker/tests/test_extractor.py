@@ -3,7 +3,7 @@ the chain prompt names: multi-artist, collaborations, remix in title, missing
 ISRC. Plus skip cases (local files, podcasts, removed entries)."""
 from __future__ import annotations
 
-from app.extractor import extract_track, extract_tracks
+from shared.spotify_ingest.extractor import extract_track, extract_tracks
 from tests.conftest import make_track_item
 
 

@@ -41,6 +41,11 @@ logger = logging.getLogger("download-worker.slskd")
 # still under the daemon's update granularity.
 _POLL_INTERVAL_S = 1.0
 
+# Poll-loop progress is logged on every state change, plus once every this
+# many polls while the state is unchanged — so a transfer stuck "Queued,
+# Remotely" behind a slow Soulseek peer stays visible without spamming.
+_PROGRESS_LOG_EVERY_POLLS = 30
+
 # slskd's per-transfer state strings. Anything matching one of these means the
 # daemon is done with this filename — but only `Succeeded` indicates the file
 # is actually on disk.
@@ -118,6 +123,37 @@ class SlskdHttpTransferClient:
         size: int,
         timeout_s: float = 600.0,
     ) -> Path:
+        # Re-attempt-friendly: a prior attempt may have polled-and-timed-out
+        # while slskd kept downloading in the background. If slskd already has
+        # the file, return its path immediately so the worker can hash + write
+        # the downloads row. If a non-success transfer is already in flight,
+        # skip the POST (re-POSTing in-flight races and slskd 500s).
+        existing = await self._find_transfer_entry(uploader, filename)
+        if existing is not None:
+            state = str(existing.get("state", ""))
+            if _is_success(state):
+                local = existing.get("localFilename") or existing.get(
+                    "localFileName"
+                )
+                if local:
+                    logger.info(
+                        "transfer_already_succeeded",
+                        extra={
+                            "uploader": uploader,
+                            "file_name": _basename(filename),
+                            "state": state,
+                        },
+                    )
+                    return Path(str(local))
+            if not _is_terminal(state):
+                # An in-flight transfer is already queued. Skip the POST and
+                # go straight to polling.
+                return await self._wait_for_completion(
+                    uploader=uploader, filename=filename, timeout_s=timeout_s
+                )
+            # Non-success terminal (Errored / Cancelled / Rejected): fall
+            # through to initiate a fresh attempt.
+
         await self._initiate(uploader=uploader, filename=filename, size=size)
         local_path = await self._wait_for_completion(
             uploader=uploader, filename=filename, timeout_s=timeout_s
@@ -127,19 +163,59 @@ class SlskdHttpTransferClient:
     # ------------------------------------------------------------------ HTTP
 
     async def _initiate(self, *, uploader: str, filename: str, size: int) -> None:
+        logger.info(
+            "transfer_initiating",
+            extra={
+                "uploader": uploader,
+                "file_name": _basename(filename),
+                "size": size,
+            },
+        )
         payload = [SlskdTransferRequest(filename=filename, size=size).model_dump()]
         resp = await self._client.post(
             f"/api/v0/transfers/downloads/{uploader}", json=payload
         )
-        resp.raise_for_status()
+        if resp.status_code >= 400:
+            # slskd commonly 500s on a re-POST of the same (uploader, filename)
+            # — a previous attempt's transfer is still tracked. Log and proceed
+            # to poll: if slskd really has nothing, _wait_for_completion will
+            # time out and the BaseWorker retry path takes over normally.
+            logger.warning(
+                "slskd_initiate_non_2xx",
+                extra={
+                    "uploader": uploader,
+                    "file_name": _basename(filename),
+                    "status_code": resp.status_code,
+                },
+            )
 
     async def _wait_for_completion(
         self, *, uploader: str, filename: str, timeout_s: float
     ) -> Path:
         async def _poll() -> Path:
+            last_state: Optional[str] = None
+            polls = 0
             while True:
                 entry = await self._find_transfer_entry(uploader, filename)
                 state = str(entry.get("state", "")) if entry else ""
+
+                # Log on every state transition, and periodically otherwise,
+                # so a transfer parked in a peer's upload queue is observable.
+                if state != last_state or polls % _PROGRESS_LOG_EVERY_POLLS == 0:
+                    transferred = int(entry.get("bytesTransferred", 0)) if entry else 0
+                    total = int(entry.get("size", 0)) if entry else 0
+                    logger.info(
+                        "transfer_progress",
+                        extra={
+                            "uploader": uploader,
+                            "file_name": _basename(filename),
+                            "state": state or "(not yet listed)",
+                            "bytes_transferred": transferred,
+                            "size": total,
+                        },
+                    )
+                    last_state = state
+
                 if _is_terminal(state):
                     if _is_success(state):
                         local = entry.get("localFilename") or entry.get(
@@ -156,6 +232,7 @@ class SlskdHttpTransferClient:
                         f"for {filename!r} from {uploader!r}"
                     )
                 await asyncio.sleep(self._poll_interval_s)
+                polls += 1
 
         try:
             return await asyncio.wait_for(_poll(), timeout=timeout_s)
@@ -177,6 +254,16 @@ class SlskdHttpTransferClient:
         """
         resp = await self._client.get(f"/api/v0/transfers/downloads/{uploader}")
         if resp.status_code == 404:
+            return None
+        if resp.status_code >= 500:
+            # Transient slskd-side error (the daemon 500s intermittently while
+            # a transfer is mid-flight). Treat it as "not listed yet" so the
+            # poll loop retries — a single hiccup must not crash the whole
+            # transfer and abandon a download that is actually succeeding.
+            logger.warning(
+                "slskd_poll_transient_error",
+                extra={"uploader": uploader, "status_code": resp.status_code},
+            )
             return None
         resp.raise_for_status()
         body = resp.json()

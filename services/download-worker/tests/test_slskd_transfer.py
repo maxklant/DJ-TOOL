@@ -109,6 +109,161 @@ class TestSlskdHttpTransferClient:
         assert state["poll_count"] == 3
         await client.aclose()
 
+    async def test_download_short_circuits_when_slskd_already_succeeded(self) -> None:
+        """Regression: a previous attempt may have polled-and-timed-out while
+        slskd kept downloading. On retry, if slskd already reports the file
+        Succeeded, return its path immediately — do NOT re-POST."""
+        post_count = {"n": 0}
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                post_count["n"] += 1
+                return httpx.Response(500, text="duplicate")
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": "Completed, Succeeded",
+                        "localFilename": "/downloads/uploader/song.flac",
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.0,
+        )
+        path = await client.download(
+            uploader="uploader", filename="song.flac", size=0, timeout_s=5.0
+        )
+        from pathlib import Path
+
+        assert path == Path("/downloads/uploader/song.flac")
+        assert post_count["n"] == 0  # short-circuit: no re-POST
+        await client.aclose()
+
+    async def test_download_skips_post_when_transfer_already_in_flight(self) -> None:
+        """An InProgress entry exists: skip the POST (re-POSTing in-flight
+        races with slskd and 500s), go straight to polling."""
+        post_count = {"n": 0}
+        polls = {"n": 0}
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                post_count["n"] += 1
+                return httpx.Response(200, json={"ok": True})
+            polls["n"] += 1
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": (
+                            "Completed, Succeeded"
+                            if polls["n"] >= 3
+                            else "InProgress"
+                        ),
+                        "localFilename": (
+                            "/downloads/uploader/song.flac"
+                            if polls["n"] >= 3
+                            else None
+                        ),
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.0,
+        )
+        await client.download(
+            uploader="uploader", filename="song.flac", size=0, timeout_s=5.0
+        )
+        assert post_count["n"] == 0  # no POST — transfer was already in flight
+        await client.aclose()
+
+    async def test_download_tolerates_500_on_initiate(self) -> None:
+        """slskd sometimes 500s on the POST (race / 'already exists'). The
+        client must log and proceed to poll, not crash the whole transfer."""
+        state = {"poll_count": 0, "post_count": 0}
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                state["post_count"] += 1
+                return httpx.Response(500, text="oops")
+            # First GET (the pre-flight check): no entry yet → 404.
+            # Subsequent GETs (after POST): return Succeeded.
+            state["poll_count"] += 1
+            if state["poll_count"] == 1:
+                return httpx.Response(404)
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": "Completed, Succeeded",
+                        "localFilename": "/downloads/uploader/song.flac",
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.0,
+        )
+        path = await client.download(
+            uploader="uploader", filename="song.flac", size=0, timeout_s=5.0
+        )
+        from pathlib import Path
+
+        assert path == Path("/downloads/uploader/song.flac")
+        assert state["post_count"] == 1  # POST attempted, 500 tolerated
+        await client.aclose()
+
+    async def test_download_tolerates_transient_500_while_polling(self) -> None:
+        """A transient slskd 500 on a poll GET must not crash the transfer —
+        the poll loop retries and the download still completes."""
+        state = {"poll_count": 0}
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                return httpx.Response(200, json={"ok": True})
+            state["poll_count"] += 1
+            if state["poll_count"] == 1:
+                return httpx.Response(500, text="internal error")
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": "Completed, Succeeded",
+                        "localFilename": "/downloads/uploader/song.flac",
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.0,
+        )
+        path = await client.download(
+            uploader="uploader", filename="song.flac", size=0, timeout_s=10.0
+        )
+        from pathlib import Path
+
+        assert path == Path("/downloads/uploader/song.flac")
+        assert state["poll_count"] == 2  # 500 retried, then succeeded
+        await client.aclose()
+
     async def test_download_raises_on_errored_state(self) -> None:
         def handler(req: httpx.Request) -> httpx.Response:
             if req.method == "POST":
@@ -179,6 +334,10 @@ class TestSlskdHttpTransferClient:
                 captured["url"] = str(req.url)
                 captured["body"] = json.loads(req.content)
                 return httpx.Response(200, json={"ok": True})
+            # First (pre-flight) GET: no entry — forces the flow into POST.
+            # After POST is captured, return Succeeded so the poll terminates.
+            if "url" not in captured:
+                return httpx.Response(404)
             return httpx.Response(
                 200,
                 json=[

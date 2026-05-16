@@ -103,7 +103,7 @@ class FakeSpotifyClient:
             })
         )
         if len(self.items) > max_tracks:
-            from app.spotify_client import PlaylistTooLarge
+            from shared.spotify_ingest.spotify_client import PlaylistTooLarge
             raise PlaylistTooLarge(
                 f"fake playlist {playlist_id} has {len(self.items)} > {max_tracks}"
             )

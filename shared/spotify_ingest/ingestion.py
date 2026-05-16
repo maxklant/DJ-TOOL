@@ -21,9 +21,9 @@ from typing import Optional, Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.checksum import checksum_from_snapshot, checksum_from_uris
-from app.extractor import ExtractedTrack, extract_tracks
-from app.spotify_client import (
+from shared.spotify_ingest.checksum import checksum_from_snapshot, checksum_from_uris
+from shared.spotify_ingest.extractor import ExtractedTrack, extract_tracks
+from shared.spotify_ingest.spotify_client import (
     PlaylistTooLarge,
     SpotifyAPIError,
     SpotifyClient,

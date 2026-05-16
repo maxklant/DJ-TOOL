@@ -8,9 +8,33 @@ import type {
   ReviewActionResult,
   ReviewDetail,
   ReviewList,
+  SpotifyIngestRequest,
+  SpotifyIngestResponse,
   TrackList,
   TrackSummary,
 } from "@/api/types";
+
+// FastAPI emits {"detail": "..."} on HTTPException; surface it so the UI can
+// show meaningful errors (e.g. "no spotify tokens; run python -m app.cli...").
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function readDetail(resp: Response): Promise<string> {
+  try {
+    const body = await resp.json();
+    if (typeof body?.detail === "string") return body.detail;
+    return JSON.stringify(body);
+  } catch {
+    return resp.statusText || `HTTP ${resp.status}`;
+  }
+}
 
 const BASE = "/api";
 
@@ -41,7 +65,7 @@ async function jsonPost<T>(path: string, body: unknown = {}): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!resp.ok) {
-    throw new Error(`POST ${path} -> ${resp.status}`);
+    throw new ApiError(resp.status, await readDetail(resp));
   }
   return (await resp.json()) as T;
 }
@@ -65,6 +89,11 @@ export const api = {
     jsonPost<ReviewActionResult>(`/review/${id}/reject`),
   archiveReview: (id: string) =>
     jsonPost<ReviewActionResult>(`/review/${id}/archive`),
+
+  ingestSpotify: (playlist: string) =>
+    jsonPost<SpotifyIngestResponse>("/ingest/spotify", {
+      playlist,
+    } satisfies SpotifyIngestRequest),
 };
 
 export function trackQueryKey(bucket: Bucket): readonly unknown[] {

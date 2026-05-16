@@ -1,3 +1,17 @@
+# Shared config for the 9 pipeline workers. Each worker is a long-running
+# Redis-streams consumer (BaseWorker); they all need redis + postgres + the
+# same .env. Per-worker volume mounts (downloads/library/archive/export) are
+# added on the individual services that touch audio files.
+x-worker-base: &worker-base
+  restart: unless-stopped
+  env_file:
+    - .env
+  depends_on:
+    redis:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+
 services:
   redis:
     image: redis:7-alpine
@@ -32,6 +46,27 @@ services:
       timeout: 3s
       retries: 10
 
+  # Soulseek bridge. The search-worker queries it; the download-worker
+  # initiates transfers through it. NO_AUTH is set because slskd is only
+  # reachable on the internal compose network — the web UI port is bound to
+  # 127.0.0.1 so nothing off-machine can reach it. Soulseek credentials come
+  # from SLSKD_SLSK_USERNAME / SLSKD_SLSK_PASSWORD in .env.
+  slskd:
+    image: slskd/slskd:latest
+    container_name: dj-slskd
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5030:5030"
+    environment:
+      SLSKD_SLSK_USERNAME: ${SLSKD_SLSK_USERNAME}
+      SLSKD_SLSK_PASSWORD: ${SLSKD_SLSK_PASSWORD}
+      SLSKD_DOWNLOADS_DIR: /downloads
+      SLSKD_INCOMPLETE_DIR: /downloads/incomplete
+      SLSKD_NO_AUTH: "true"
+    volumes:
+      - ./data/slskd:/app
+      - ${DOWNLOADS_HOST}:/downloads
+
   api:
     build:
       context: .
@@ -47,12 +82,135 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    volumes:
+      # Persist OAuth tokens (and any other runtime state) across rebuilds.
+      - ./data:/app/data
+      # Read access to downloaded audio (GET /tracks/{id}/audio) and to the
+      # library's .waveforms/ + .spectrograms/ (Chain 10 + 11 routes).
+      - ${DOWNLOADS_HOST}:/downloads
+      - ${MUSIC_LIBRARY_HOST}:/library
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  # CLI-only service. Not auto-started; use `docker compose run --rm
+  # spotify-worker python -m app.cli auth-url` for the one-time OAuth
+  # bootstrap. Shares the ./data volume so tokens persist for the api too.
+  spotify-worker:
+    build:
+      context: .
+      dockerfile: services/spotify-worker/Dockerfile
+    profiles: ["cli"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+
+  # ---- Pipeline workers (hot + cold lanes) --------------------------------
+
+  normalization-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/normalization-worker/Dockerfile
+    container_name: dj-normalization-worker
+
+  search-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/search-worker/Dockerfile
+    container_name: dj-search-worker
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      slskd:
+        condition: service_started
+
+  scoring-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/scoring-worker/Dockerfile
+    container_name: dj-scoring-worker
+
+  download-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/download-worker/Dockerfile
+    container_name: dj-download-worker
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      slskd:
+        condition: service_started
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+
+  validation-worker-stage1:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/validation-worker/Dockerfile
+    container_name: dj-validation-worker-stage1
+    environment:
+      VALIDATION_STAGE: "1"
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+
+  validation-worker-stage2:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/validation-worker/Dockerfile
+    container_name: dj-validation-worker-stage2
+    environment:
+      VALIDATION_STAGE: "2"
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+
+  metadata-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/metadata-worker/Dockerfile
+    container_name: dj-metadata-worker
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+      - ${MUSIC_LIBRARY_HOST}:/library
+
+  fingerprint-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/fingerprint-worker/Dockerfile
+    container_name: dj-fingerprint-worker
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+      - ${ARCHIVE_HOST}:/archive
+
+  export-worker:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/export-worker/Dockerfile
+    container_name: dj-export-worker
+    volumes:
+      - ${DOWNLOADS_HOST}:/downloads
+      - ${EXPORT_HOST}:/export
 
 volumes:
   redis-data:

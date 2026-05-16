@@ -1,5 +1,6 @@
 import { Menu } from "@/components/icons";
 import { GearLever } from "@/components/GearLever";
+import { PlaylistImporter } from "@/components/PlaylistImporter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useUiStore } from "@/store/ui";
 
@@ -22,6 +23,7 @@ export function TopBar() {
         </span>
       </div>
       <div className="flex items-center gap-2">
+        <PlaylistImporter />
         <GearLever />
         <ThemeToggle />
       </div>

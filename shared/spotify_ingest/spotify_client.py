@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 import httpx
 
-from app.auth import SpotifyAuthError, TokenManager
+from shared.spotify_ingest.auth import SpotifyAuthError, TokenManager
 
 logger = logging.getLogger("spotify-worker.client")
 

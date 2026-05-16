@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.auth import (
+from shared.spotify_ingest.auth import (
     SpotifyAuthError,
     TokenManager,
     TokenSet,

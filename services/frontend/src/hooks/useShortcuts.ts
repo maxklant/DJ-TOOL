@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useShortcutStore, type Shortcut } from "@/store/shortcuts";
 
@@ -43,5 +43,19 @@ export function useGlobalShortcuts(): void {
 
 export function useShortcut(sc: Shortcut): void {
   const register = useShortcutStore((s) => s.register);
-  useEffect(() => register(sc), [register, sc.key, sc.label, sc.handler, sc.scope]);
+  // Keep handler current without re-registering: inline arrow handlers get a
+  // fresh identity every render, and re-registering would trigger a registry
+  // update → re-render → re-register loop.
+  const handlerRef = useRef(sc.handler);
+  handlerRef.current = sc.handler;
+  useEffect(
+    () =>
+      register({
+        key: sc.key,
+        label: sc.label,
+        scope: sc.scope,
+        handler: () => handlerRef.current(),
+      }),
+    [register, sc.key, sc.label, sc.scope],
+  );
 }

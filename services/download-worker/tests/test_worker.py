@@ -73,6 +73,7 @@ async def _seed_candidate(
     filename: str = "Deadmau5 - Strobe (Extended Mix).flac",
     codec: str | None = "flac",
     bitrate: int | None = None,
+    size: int | None = 50_000_000,
     score: int = 150,
     confidence: float = 1.0,
 ) -> Candidate:
@@ -80,6 +81,7 @@ async def _seed_candidate(
         track_id=track_id,
         uploader=uploader,
         filename=filename,
+        size=size,
         bitrate=bitrate,
         codec=codec,
         score=score,
@@ -192,14 +194,20 @@ async def test_handle_raises_when_candidate_missing(db_session, redis, worker):
 # ---------------------------------------------------------------- happy path
 
 async def test_handle_initiates_transfer_with_candidate_fields(
-    db_session, redis, worker, stub_slskd
+    db_session, redis, worker, stub_slskd, caplog
 ):
+    # Enable INFO so logger.info calls execute makeRecord — that's how reserved-
+    # key collisions (e.g. extra={"filename": ...}) surface as KeyError instead
+    # of silently slipping through tests where the logger is below threshold.
+    caplog.set_level("INFO", logger="download-worker")
+    caplog.set_level("INFO", logger="download-worker.slskd")
     track = await _seed_track(db_session)
     cand = await _seed_candidate(
         db_session,
         track_id=track.id,
         uploader="megaclub_records",
         filename="Deadmau5 - Strobe (Extended Mix) [Mau5trap].flac",
+        size=61_184_000,
     )
     event = make_candidate_scored(track_id=track.id, candidate_id=cand.id)
 
@@ -209,6 +217,33 @@ async def test_handle_initiates_transfer_with_candidate_fields(
     call = stub_slskd.calls[0]
     assert call["uploader"] == "megaclub_records"
     assert call["filename"] == "Deadmau5 - Strobe (Extended Mix) [Mau5trap].flac"
+    # slskd aborts the transfer unless the declared size matches the remote
+    # file — the candidate's persisted size must reach the slskd call.
+    assert call["size"] == 61_184_000
+
+
+async def test_handle_transfers_when_track_already_downloading(
+    db_session, redis, worker, stub_slskd
+):
+    """Regression: a retry where a prior attempt already advanced the track
+    to DOWNLOADING (no `downloads` row yet) must still snapshot the candidate
+    fields and run the transfer. The pre-fix code read `candidate.uploader`
+    *after* `session.rollback()`, which expires the ORM object — the lazy
+    reload was implicit sync IO and the async engine raised MissingGreenlet."""
+    track = await _seed_track(db_session, status=TrackStatus.DOWNLOADING)
+    cand = await _seed_candidate(
+        db_session,
+        track_id=track.id,
+        uploader="retry_uploader",
+        filename="Deadmau5 - Strobe (Extended Mix).flac",
+    )
+    event = make_candidate_scored(track_id=track.id, candidate_id=cand.id)
+
+    await worker.handle(event)
+
+    assert len(stub_slskd.calls) == 1
+    assert stub_slskd.calls[0]["uploader"] == "retry_uploader"
+    assert stub_slskd.calls[0]["filename"] == "Deadmau5 - Strobe (Extended Mix).flac"
 
 
 async def test_handle_inserts_downloads_row(db_session, redis, worker, stub_slskd):

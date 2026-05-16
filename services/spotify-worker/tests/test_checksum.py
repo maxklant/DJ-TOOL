@@ -1,7 +1,7 @@
 """Checksum determinism + delta-detection semantics."""
 from __future__ import annotations
 
-from app.checksum import checksum_from_snapshot, checksum_from_uris
+from shared.spotify_ingest.checksum import checksum_from_snapshot, checksum_from_uris
 
 
 def test_snapshot_passthrough():

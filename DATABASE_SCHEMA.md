@@ -1,7 +1,7 @@
 ---
 status: frozen
-frozen_at: 2026-05-09
-revision: 1
+frozen_at: 2026-05-14
+revision: 2
 budget_tokens: 6000
 ---
 
@@ -77,6 +77,7 @@ CREATE TABLE candidates (
   track_id UUID NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
   uploader TEXT NOT NULL,
   filename TEXT NOT NULL,
+  size BIGINT,
   bitrate INTEGER,
   codec TEXT,
   score INTEGER NOT NULL,
@@ -88,6 +89,8 @@ CREATE TABLE candidates (
 CREATE INDEX idx_candidates_track ON candidates(track_id);
 CREATE INDEX idx_candidates_score ON candidates(track_id, score DESC);
 ```
+
+`size` is the file's byte size as reported by slskd on the search response. The download-worker must pass it back to slskd when initiating a transfer — slskd aborts the transfer if the size does not match the remote file. Nullable: older candidate rows predate this column (rev 2).
 
 ## downloads
 

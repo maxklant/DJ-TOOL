@@ -7,8 +7,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.auth import TokenManager, TokenSet, TokenStore
-from app.spotify_client import (
+from shared.spotify_ingest.auth import TokenManager, TokenSet, TokenStore
+from shared.spotify_ingest.spotify_client import (
     PlaylistNotFoundError,
     PlaylistTooLarge,
     SpotifyAPIError,
