@@ -161,6 +161,11 @@ class BaseWorker(ABC, Generic[EventT]):
             n_pending = await self._process_pending(pending)
             for msg in new_messages:
                 await self._process(msg)
+                # Refresh the slot TTL between messages — a long batch
+                # (e.g. 10× a 600s slskd transfer) could otherwise outlive
+                # the leak-recovery TTL set by try_acquire and have the
+                # slot freed out from under it.
+                await self.gear.refresh(self.LANE)
             return n_pending + len(new_messages)
         finally:
             await self.gear.release(self.LANE)
@@ -180,6 +185,7 @@ class BaseWorker(ABC, Generic[EventT]):
                 # Backoff still in flight; leave the message in PEL for a later tick.
                 continue
             await self._process(msg)
+            await self.gear.refresh(self.LANE)
             processed += 1
         return processed
 
