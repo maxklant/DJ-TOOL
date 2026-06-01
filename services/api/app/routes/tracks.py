@@ -25,9 +25,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.buckets import BUCKETS, Bucket, STATUS_BUCKET, statuses_for_bucket
+from app.deps import get_redis
 from db.models import ReviewQueueEntry, Track
 from db.session import get_session
 from shared.config import get_settings
+from shared.worker.phase import get_track_phase
 
 logger = logging.getLogger("app.routes.tracks")
 
@@ -167,6 +169,31 @@ async def get_waveform(track_id: UUID) -> dict:
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("waveform_read_failed", extra={"path": str(path), "err": str(exc)})
         raise HTTPException(status_code=500, detail="waveform read failed") from exc
+
+
+class TrackPhase(BaseModel):
+    track_id: UUID
+    phase: str
+    updated_at: str
+    worker: str
+
+
+@router.get("/{track_id}/phase", response_model=TrackPhase)
+async def get_phase(track_id: UUID, redis=Depends(get_redis)) -> TrackPhase:
+    """Return the live pipeline phase for a track (Redis-backed).
+
+    Returns 404 when no worker has reported a phase yet, or when the phase
+    has expired (24h TTL — tracks that finished a day ago drop off).
+    """
+    data = await get_track_phase(redis, track_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="no phase recorded")
+    return TrackPhase(
+        track_id=track_id,
+        phase=data.get("phase", ""),
+        updated_at=data.get("updated_at", ""),
+        worker=data.get("worker", ""),
+    )
 
 
 @router.get("/{track_id}/audio")

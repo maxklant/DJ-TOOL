@@ -53,6 +53,7 @@ from shared.queue.events import (
     DownloadCompleted,
 )
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("download-worker")
 
@@ -170,6 +171,11 @@ class DownloadWorker(BaseWorker[CandidateScored]):
         self._transfer_timeout_s = transfer_timeout_s
         self._transfer_semaphore = _ReplaceableSemaphore()
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        """Best-effort write of the current phase to Redis so the api can
+        answer `GET /tracks/{id}/phase` without grepping logs."""
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: CandidateScored) -> None:
         # --- decision filter --------------------------------------------------
         if event.decision != "auto":
@@ -197,6 +203,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                 "phase": "worker.received",
             },
         )
+        await self._phase(event.track_id, "worker.received")
 
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
@@ -264,8 +271,10 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                         "phase": "worker.awaiting_slot",
                     },
                 )
+                await self._phase(event.track_id, "worker.awaiting_slot")
 
             async with self._transfer_semaphore.slot(cap):
+                await self._phase(event.track_id, "worker.transfer_start")
                 logger.info(
                     "download_starting",
                     extra={
@@ -294,6 +303,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                         "phase": "worker.transfer_returned",
                     },
                 )
+                await self._phase(event.track_id, "worker.transfer_returned")
 
             # Streaming SHA-256 + stat() are sync filesystem work — for a
             # 50 MB FLAC they block the event loop for seconds, starving the
@@ -308,6 +318,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                     "phase": "worker.hashing",
                 },
             )
+            await self._phase(event.track_id, "worker.hashing")
             hash_sha256 = await asyncio.to_thread(compute_sha256, local_path)
             filesize = await asyncio.to_thread(lambda p: p.stat().st_size, local_path)
             file_path = str(local_path)
@@ -321,6 +332,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                     "phase": "worker.hashed",
                 },
             )
+            await self._phase(event.track_id, "worker.hashed")
 
             # --- persist download + advance status --------------------------
             logger.info(
@@ -331,6 +343,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                     "phase": "worker.persisting",
                 },
             )
+            await self._phase(event.track_id, "worker.persisting")
             async with sessionmaker() as session:
                 session.add(
                     Download(
@@ -363,6 +376,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
             hash_sha256=hash_sha256,
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "worker.completed")
         logger.info(
             "download_completed",
             extra={
