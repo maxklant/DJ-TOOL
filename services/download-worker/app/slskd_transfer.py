@@ -123,6 +123,35 @@ class SlskdHttpTransferClient:
         size: int,
         timeout_s: float = 600.0,
     ) -> Path:
+        # The whole call (pre-flight check + POST + poll) is bounded by
+        # `timeout_s`. Previously only the poll was — a hang in the initial
+        # GET or POST could outlive httpx's defaults and stall the worker.
+        logger.info(
+            "transfer_started",
+            extra={
+                "uploader": uploader,
+                "file_name": _basename(filename),
+                "size": size,
+                "timeout_s": timeout_s,
+                "phase": "transfer.start",
+            },
+        )
+        try:
+            return await asyncio.wait_for(
+                self._run_transfer(
+                    uploader=uploader, filename=filename, size=size
+                ),
+                timeout=timeout_s,
+            )
+        except asyncio.TimeoutError as exc:
+            raise SlskdTransferError(
+                f"slskd transfer for {filename!r} from {uploader!r} did not "
+                f"reach a terminal state within {timeout_s}s"
+            ) from exc
+
+    async def _run_transfer(
+        self, *, uploader: str, filename: str, size: int
+    ) -> Path:
         # Re-attempt-friendly: a prior attempt may have polled-and-timed-out
         # while slskd kept downloading in the background. If slskd already has
         # the file, return its path immediately so the worker can hash + write
@@ -142,23 +171,28 @@ class SlskdHttpTransferClient:
                             "uploader": uploader,
                             "file_name": _basename(filename),
                             "state": state,
+                            "phase": "transfer.already_succeeded",
                         },
                     )
                     return Path(str(local))
             if not _is_terminal(state):
-                # An in-flight transfer is already queued. Skip the POST and
-                # go straight to polling.
-                return await self._wait_for_completion(
-                    uploader=uploader, filename=filename, timeout_s=timeout_s
+                logger.info(
+                    "transfer_already_in_flight",
+                    extra={
+                        "uploader": uploader,
+                        "file_name": _basename(filename),
+                        "state": state,
+                        "phase": "transfer.already_in_flight",
+                    },
+                )
+                return await self._poll_until_done(
+                    uploader=uploader, filename=filename
                 )
             # Non-success terminal (Errored / Cancelled / Rejected): fall
             # through to initiate a fresh attempt.
 
         await self._initiate(uploader=uploader, filename=filename, size=size)
-        local_path = await self._wait_for_completion(
-            uploader=uploader, filename=filename, timeout_s=timeout_s
-        )
-        return local_path
+        return await self._poll_until_done(uploader=uploader, filename=filename)
 
     # ------------------------------------------------------------------ HTTP
 
@@ -169,6 +203,7 @@ class SlskdHttpTransferClient:
                 "uploader": uploader,
                 "file_name": _basename(filename),
                 "size": size,
+                "phase": "transfer.initiating",
             },
         )
         payload = [SlskdTransferRequest(filename=filename, size=size).model_dump()]
@@ -189,58 +224,66 @@ class SlskdHttpTransferClient:
                 },
             )
 
-    async def _wait_for_completion(
-        self, *, uploader: str, filename: str, timeout_s: float
+    async def _poll_until_done(
+        self, *, uploader: str, filename: str
     ) -> Path:
-        async def _poll() -> Path:
-            last_state: Optional[str] = None
-            polls = 0
-            while True:
-                entry = await self._find_transfer_entry(uploader, filename)
-                state = str(entry.get("state", "")) if entry else ""
+        # Boundless inner loop — the outer `asyncio.wait_for` in `download()`
+        # is the timeout authority. Splitting them lets the pre-flight GET
+        # and POST share the same budget instead of running unbounded.
+        last_state: Optional[str] = None
+        polls = 0
+        while True:
+            entry = await self._find_transfer_entry(uploader, filename)
+            state = str(entry.get("state", "")) if entry else ""
 
-                # Log on every state transition, and periodically otherwise,
-                # so a transfer parked in a peer's upload queue is observable.
-                if state != last_state or polls % _PROGRESS_LOG_EVERY_POLLS == 0:
-                    transferred = int(entry.get("bytesTransferred", 0)) if entry else 0
-                    total = int(entry.get("size", 0)) if entry else 0
+            # Log on every state transition, and periodically otherwise,
+            # so a transfer parked in a peer's upload queue is observable.
+            if state != last_state or polls % _PROGRESS_LOG_EVERY_POLLS == 0:
+                transferred = int(entry.get("bytesTransferred", 0)) if entry else 0
+                total = int(entry.get("size", 0)) if entry else 0
+                pct = (transferred / total * 100.0) if total > 0 else 0.0
+                logger.info(
+                    "transfer_progress",
+                    extra={
+                        "uploader": uploader,
+                        "file_name": _basename(filename),
+                        "state": state or "(not yet listed)",
+                        "bytes_transferred": transferred,
+                        "size": total,
+                        "percent": round(pct, 1),
+                        "polls": polls,
+                        "phase": "transfer.polling",
+                    },
+                )
+                last_state = state
+
+            if _is_terminal(state):
+                if _is_success(state):
+                    local = entry.get("localFilename") or entry.get(
+                        "localFileName"
+                    )
+                    if not local:
+                        raise SlskdTransferError(
+                            f"slskd reported {state} but no localFilename "
+                            f"for {filename!r} from {uploader!r}"
+                        )
                     logger.info(
-                        "transfer_progress",
+                        "transfer_succeeded",
                         extra={
                             "uploader": uploader,
                             "file_name": _basename(filename),
-                            "state": state or "(not yet listed)",
-                            "bytes_transferred": transferred,
-                            "size": total,
+                            "local_filename": str(local),
+                            "polls": polls,
+                            "phase": "transfer.succeeded",
                         },
                     )
-                    last_state = state
-
-                if _is_terminal(state):
-                    if _is_success(state):
-                        local = entry.get("localFilename") or entry.get(
-                            "localFileName"
-                        )
-                        if not local:
-                            raise SlskdTransferError(
-                                f"slskd reported {state} but no localFilename "
-                                f"for {filename!r} from {uploader!r}"
-                            )
-                        return Path(str(local))
-                    raise SlskdTransferError(
-                        f"slskd transfer ended in non-success state {state!r} "
-                        f"for {filename!r} from {uploader!r}"
-                    )
-                await asyncio.sleep(self._poll_interval_s)
-                polls += 1
-
-        try:
-            return await asyncio.wait_for(_poll(), timeout=timeout_s)
-        except asyncio.TimeoutError as exc:
-            raise SlskdTransferError(
-                f"slskd transfer for {filename!r} from {uploader!r} did not "
-                f"reach a terminal state within {timeout_s}s"
-            ) from exc
+                    return Path(str(local))
+                raise SlskdTransferError(
+                    f"slskd transfer ended in non-success state {state!r} "
+                    f"for {filename!r} from {uploader!r}"
+                )
+            await asyncio.sleep(self._poll_interval_s)
+            polls += 1
 
     async def _find_transfer_entry(
         self, uploader: str, filename: str

@@ -113,6 +113,10 @@ class _ReplaceableSemaphore:
         self._slot_freed = asyncio.Event()
         self._slot_freed.set()  # initially: a slot is available
 
+    @property
+    def in_flight(self) -> int:
+        return self._in_flight
+
     async def acquire(self, cap: int) -> None:
         cap = max(1, cap)
         while True:
@@ -179,9 +183,20 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                     "candidate_id": str(event.candidate_id),
                     "decision": event.decision,
                     "input_event_id": str(event.event_id),
+                    "phase": "worker.skipped_non_auto",
                 },
             )
             return
+
+        logger.info(
+            "download_received",
+            extra={
+                "track_id": str(event.track_id),
+                "candidate_id": str(event.candidate_id),
+                "input_event_id": str(event.event_id),
+                "phase": "worker.received",
+            },
+        )
 
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
@@ -236,30 +251,86 @@ class DownloadWorker(BaseWorker[CandidateScored]):
 
         # --- slskd transfer (no DB session held) ----------------------------
         if existing is None:
-            logger.info(
-                "download_starting",
-                extra={
-                    "track_id": str(event.track_id),
-                    "candidate_id": str(event.candidate_id),
-                    "uploader": uploader,
-                    "file_name": filename,
-                    "size": size,
-                },
-            )
             cap = await self._current_concurrency_cap()
+            in_flight = self._transfer_semaphore.in_flight
+            if in_flight >= cap:
+                logger.info(
+                    "download_awaiting_slot",
+                    extra={
+                        "track_id": str(event.track_id),
+                        "candidate_id": str(event.candidate_id),
+                        "in_flight": in_flight,
+                        "cap": cap,
+                        "phase": "worker.awaiting_slot",
+                    },
+                )
+
             async with self._transfer_semaphore.slot(cap):
+                logger.info(
+                    "download_starting",
+                    extra={
+                        "track_id": str(event.track_id),
+                        "candidate_id": str(event.candidate_id),
+                        "uploader": uploader,
+                        "file_name": filename,
+                        "size": size,
+                        "in_flight": self._transfer_semaphore.in_flight,
+                        "cap": cap,
+                        "phase": "worker.transfer_start",
+                    },
+                )
                 local_path = await self._slskd.download(
                     uploader=uploader,
                     filename=filename,
                     size=size,  # slskd aborts the transfer on a size mismatch
                     timeout_s=self._transfer_timeout_s,
                 )
+                logger.info(
+                    "download_transfer_returned",
+                    extra={
+                        "track_id": str(event.track_id),
+                        "candidate_id": str(event.candidate_id),
+                        "local_path": str(local_path),
+                        "phase": "worker.transfer_returned",
+                    },
+                )
 
-            hash_sha256 = compute_sha256(local_path)
-            filesize = local_path.stat().st_size
+            # Streaming SHA-256 + stat() are sync filesystem work — for a
+            # 50 MB FLAC they block the event loop for seconds, starving the
+            # worker tick and other in-flight transfers. Push to a thread so
+            # the loop keeps logging progress for siblings.
+            logger.info(
+                "download_hashing",
+                extra={
+                    "track_id": str(event.track_id),
+                    "candidate_id": str(event.candidate_id),
+                    "local_path": str(local_path),
+                    "phase": "worker.hashing",
+                },
+            )
+            hash_sha256 = await asyncio.to_thread(compute_sha256, local_path)
+            filesize = await asyncio.to_thread(lambda p: p.stat().st_size, local_path)
             file_path = str(local_path)
+            logger.info(
+                "download_hashed",
+                extra={
+                    "track_id": str(event.track_id),
+                    "candidate_id": str(event.candidate_id),
+                    "hash_sha256_prefix": hash_sha256[:12],
+                    "filesize": filesize,
+                    "phase": "worker.hashed",
+                },
+            )
 
             # --- persist download + advance status --------------------------
+            logger.info(
+                "download_persisting",
+                extra={
+                    "track_id": str(event.track_id),
+                    "candidate_id": str(event.candidate_id),
+                    "phase": "worker.persisting",
+                },
+            )
             async with sessionmaker() as session:
                 session.add(
                     Download(
@@ -302,6 +373,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                 "path": file_path,
                 "filesize": filesize,
                 "replay": existing is not None,
+                "phase": "worker.completed",
             },
         )
 
