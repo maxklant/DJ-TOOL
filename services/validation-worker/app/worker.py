@@ -54,6 +54,7 @@ from shared.validation import (
     run_stage2,
 )
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("validation-worker")
 
@@ -100,7 +101,11 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
         self._audio_reader = audio_reader
         self._sessionmaker = sessionmaker
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: DownloadCompleted) -> None:
+        await self._phase(event.track_id, "validation.stage1.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
         async with sessionmaker() as session:
@@ -133,6 +138,7 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
 
         # --- audio analysis (no DB session held) -----------------------------
         if existing_result is None:
+            await self._phase(event.track_id, "validation.stage1.analyzing")
             result = await asyncio.to_thread(
                 run_stage1,
                 file_path=file_path,
@@ -183,6 +189,7 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
             reason=result.reason,
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "validation.stage1.completed")
         logger.info(
             "stage1_completed",
             extra={
@@ -226,6 +233,9 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
         self._sessionmaker = sessionmaker
         self._analysis_semaphore = _ReplaceableSemaphore()
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: ValidationCompleted) -> None:
         # --- filter ----------------------------------------------------------
         if event.stage != 1 or not event.suspicious:
@@ -234,6 +244,7 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
             # handles the ack on successful return.
             return
 
+        await self._phase(event.track_id, "validation.stage2.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
         async with sessionmaker() as session:
@@ -263,7 +274,10 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
         # --- audio analysis (CPU-bound, gated by per-gear semaphore) --------
         if existing_result is None:
             cap = await self._current_concurrency_cap()
+            if self._analysis_semaphore._in_flight >= cap:
+                await self._phase(event.track_id, "validation.stage2.awaiting_slot")
             async with self._analysis_semaphore.slot(cap):
+                await self._phase(event.track_id, "validation.stage2.analyzing")
                 result = await asyncio.to_thread(
                     run_stage2,
                     file_path=file_path,
@@ -314,6 +328,7 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
             reason=result.reason,
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "validation.stage2.completed")
         logger.info(
             "stage2_completed",
             extra={

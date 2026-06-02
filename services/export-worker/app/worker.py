@@ -53,6 +53,7 @@ from shared.queue.events import (
     MetadataEnriched,
 )
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("export-worker")
 
@@ -103,7 +104,11 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         self._poll_timeout_s = poll_timeout_s
         self._poll_interval_s = poll_interval_s
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: MetadataEnriched) -> None:
+        await self._phase(event.track_id, "export.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
         # --- lookup: track + download ---------------------------------------
@@ -132,6 +137,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
             current_status = track.status
 
         # --- wait for fingerprint verdict ------------------------------------
+        await self._phase(event.track_id, "export.awaiting_fingerprint")
         fingerprint = await self._await_fingerprint(
             sessionmaker, track_id=event.track_id
         )
@@ -142,6 +148,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
             )
         if fingerprint.duplicate_of_track_id is not None:
             # We're a loser; ack-and-skip.
+            await self._phase(event.track_id, "export.skipped_duplicate")
             logger.info(
                 "export_skipped_duplicate",
                 extra={
@@ -167,12 +174,14 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
 
         if not replay:
             # --- embed tags + copy/move file --------------------------------
+            await self._phase(event.track_id, "export.tagging")
             await asyncio.to_thread(
                 embed_export_tags,
                 source_path,
                 artist=artist,
                 title=title,
             )
+            await self._phase(event.track_id, "export.copying")
             export_path.parent.mkdir(parents=True, exist_ok=True)
             await asyncio.to_thread(
                 _place_file,
@@ -202,6 +211,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
             exported_at=self._now(),
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "export.completed")
         logger.info(
             "library_exported",
             extra={

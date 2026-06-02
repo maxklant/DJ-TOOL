@@ -55,6 +55,7 @@ from db.enums import TrackStatus
 from db.models import Candidate, Track
 from shared.queue.events import BaseEvent, SearchCompleted, TrackNormalized
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("search-worker")
 
@@ -129,8 +130,12 @@ class SearchWorker(BaseWorker[TrackNormalized]):
         # deterministic timing assertions; production uses `time.monotonic`.
         self._clock_ms = clock_ms or (lambda: int(time.monotonic() * 1000))
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: TrackNormalized) -> None:
         start_ms = self._clock_ms()
+        await self._phase(event.track_id, "search.received")
 
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
         async with sessionmaker() as session:
@@ -148,6 +153,7 @@ class SearchWorker(BaseWorker[TrackNormalized]):
                 await session.rollback()
 
         # --- query fanout (no DB session held while we wait on the network)
+        await self._phase(event.track_id, "search.querying")
         queries = build_queries(event)
         pool: list[SlskdFile] = []
         queries_run = 0
@@ -169,6 +175,7 @@ class SearchWorker(BaseWorker[TrackNormalized]):
         candidates = collapse_duplicates(pool)
 
         # --- persist in a single transaction
+        await self._phase(event.track_id, "search.persisting")
         async with sessionmaker() as session:
             for f in candidates:
                 session.add(
@@ -200,6 +207,7 @@ class SearchWorker(BaseWorker[TrackNormalized]):
             search_time_ms=elapsed_ms,
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "search.completed")
         logger.info(
             "search_completed",
             extra={

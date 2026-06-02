@@ -57,6 +57,7 @@ from shared.queue.events import (
 )
 from shared.validation.models import AudioReader
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("metadata-worker")
 
@@ -160,11 +161,15 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
         self._sessionmaker = sessionmaker
         self._analysis_semaphore = _ReplaceableSemaphore()
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: ValidationCompleted) -> None:
         # --- filter ---------------------------------------------------------
         if not _passes_filter(event):
             return
 
+        await self._phase(event.track_id, "metadata.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
         # --- lookup -- snapshot inside session, do IO outside ---------------
@@ -196,6 +201,7 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
             and existing.camelot_key is not None
             and waveform_path.exists()
         ):
+            await self._phase(event.track_id, "metadata.replay")
             bpm = existing.bpm
             camelot_key = existing.camelot_key
             replay = True
@@ -203,6 +209,7 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
             # --- DSP work (gear-capped) -------------------------------------
             cap = await self._current_concurrency_cap()
             async with self._analysis_semaphore.slot(cap):
+                await self._phase(event.track_id, "metadata.analyzing")
                 bpm = await asyncio.to_thread(
                     self._bpm_detector.detect, file_path
                 )
@@ -223,6 +230,7 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
                 dest_path=waveform_path,
                 samples_per_pixel=self._samples_per_pixel,
             )
+            await self._phase(event.track_id, "metadata.embedding")
             await asyncio.to_thread(
                 embed_metadata,
                 file_path,
@@ -254,6 +262,7 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
             waveform_generated=True,
         )
         await self.publisher.publish(out)
+        await self._phase(event.track_id, "metadata.completed")
         logger.info(
             "metadata_enriched",
             extra={

@@ -61,6 +61,7 @@ from shared.queue.events import (
 )
 from shared.validation.models import Fingerprinter
 from shared.worker.base import BaseWorker
+from shared.worker.phase import set_track_phase
 
 logger = logging.getLogger("fingerprint-worker")
 
@@ -150,10 +151,14 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
         self._sessionmaker = sessionmaker
         self._analysis_semaphore = _ReplaceableSemaphore()
 
+    async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
+        await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
+
     async def handle(self, event: ValidationCompleted) -> None:
         if not _passes_filter(event):
             return
 
+        await self._phase(event.track_id, "fingerprint.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
         # --- pre-flight: lookup our track + download + candidate ---------
@@ -206,6 +211,7 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
 
         # --- replay short-circuit ---------------------------------------------
         if replay_state is not None:
+            await self._phase(event.track_id, "fingerprint.replay")
             await self._emit_fingerprint(
                 event=event,
                 track_id=event.track_id,
@@ -218,6 +224,7 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
         # --- compute fingerprint (CPU-gated) ---------------------------------
         cap = await self._current_concurrency_cap()
         async with self._analysis_semaphore.slot(cap):
+            await self._phase(event.track_id, "fingerprint.computing")
             chromaprint_hash = await asyncio.to_thread(
                 self._fingerprinter.fingerprint, our_meta_seed.file_path
             )
@@ -240,6 +247,7 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
         )
 
         # --- evaluate against each plausible duplicate -----------------------
+        await self._phase(event.track_id, "fingerprint.deduping")
         dup_decision: Optional[DuplicateDecision] = None
         dup_existing_track_id: Optional[uuid.UUID] = None
         dup_existing_file_path: Optional[Path] = None
@@ -255,6 +263,7 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
                 break
 
         # --- persist + archive ------------------------------------------------
+        await self._phase(event.track_id, "fingerprint.persisting")
         async with sessionmaker() as session:
             duplicate_of: Optional[uuid.UUID] = None
             archived_path: Optional[Path] = None
@@ -331,6 +340,7 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
             replay=False,
             archived_path=archived_path,
         )
+        await self._phase(event.track_id, "fingerprint.completed")
 
     # --------------------------------------------------------------- helpers
 
