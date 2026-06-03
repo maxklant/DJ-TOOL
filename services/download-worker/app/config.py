@@ -28,7 +28,7 @@ from shared.queue.events import Lane  # re-export not needed; type alias only
 MAX_CONCURRENT_DOWNLOADS_PER_GEAR: Final[dict[str, int]] = {
     "quiet":  1,
     "normal": 3,
-    "turbo":  6,
+    "turbo":  8,
 }
 
 # Fallback when the gear value is unrecognized. Mirrors GearLever's own

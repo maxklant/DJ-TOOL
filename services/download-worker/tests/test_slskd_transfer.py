@@ -294,6 +294,41 @@ class TestSlskdHttpTransferClient:
             )
         await client.aclose()
 
+    async def test_download_fast_fails_on_long_queued_remotely(self) -> None:
+        """A transfer stuck `Queued, Remotely` past `queued_remotely_timeout_s`
+        is given up on early — the worker shouldn't hold its slot for the full
+        slskd timeout (600 s) waiting on a dead peer."""
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                return httpx.Response(200, json={"ok": True})
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": "Queued, Remotely",
+                        "localFilename": None,
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.02,
+            queued_remotely_timeout_s=0.1,  # collapse the 5-min default for the test
+        )
+        with pytest.raises(SlskdTransferError, match="Queued, Remotely"):
+            await client.download(
+                uploader="uploader",
+                filename="song.flac",
+                size=0,
+                timeout_s=5.0,  # well above queued_remotely_timeout_s
+            )
+        await client.aclose()
+
     async def test_download_raises_on_timeout(self) -> None:
         """Daemon stuck InProgress forever — wait_for fires."""
 

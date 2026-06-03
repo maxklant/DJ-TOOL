@@ -36,15 +36,27 @@ from pydantic import BaseModel
 logger = logging.getLogger("download-worker.slskd")
 
 
-# Cadence for polling the transfers endpoint. slskd updates state every few
-# seconds in production; a 1-second interval keeps test runtime tight while
-# still under the daemon's update granularity.
-_POLL_INTERVAL_S = 1.0
+# Cadence for polling the transfers endpoint. 0.5 s is well under slskd's
+# state-update granularity but gives faster detection of state transitions
+# than the prior 1 s. Roughly 2× more GETs to slskd per in-flight transfer.
+_POLL_INTERVAL_S = 0.5
 
 # Poll-loop progress is logged on every state change, plus once every this
 # many polls while the state is unchanged — so a transfer stuck "Queued,
 # Remotely" behind a slow Soulseek peer stays visible without spamming.
-_PROGRESS_LOG_EVERY_POLLS = 30
+# Bumped to 60 to match the doubled poll cadence (still ~30 s between logs).
+_PROGRESS_LOG_EVERY_POLLS = 60
+
+# How long a transfer is allowed to sit "Queued, Remotely" (the Soulseek peer
+# has us in its upload queue but isn't sending bytes) before we give up on
+# this peer and let the worker move on. Without this, the worker holds its
+# slot for the full timeout_s (600 s) while the peer never sends a byte —
+# starving every other track in the batch. 300 s = 5 min is enough for a
+# real peer to start uploading once we're at the head of its queue.
+_QUEUED_REMOTELY_TIMEOUT_S = 300.0
+
+# State string fragment that identifies "Queued in remote peer's upload queue".
+_QUEUED_REMOTELY_TOKEN = "Queued, Remotely"
 
 # slskd's per-transfer state strings. Anything matching one of these means the
 # daemon is done with this filename — but only `Succeeded` indicates the file
@@ -101,6 +113,7 @@ class SlskdHttpTransferClient:
         poll_interval_s: float = _POLL_INTERVAL_S,
         http_timeout_s: float = 60.0,
         downloads_dir: str = "/downloads",
+        queued_remotely_timeout_s: float = _QUEUED_REMOTELY_TIMEOUT_S,
     ) -> None:
         if not base_url:
             raise ValueError("slskd base_url is required")
@@ -116,6 +129,7 @@ class SlskdHttpTransferClient:
             timeout=httpx.Timeout(http_timeout_s, connect=10.0),
         )
         self._poll_interval_s = poll_interval_s
+        self._queued_remotely_timeout_s = queued_remotely_timeout_s
         # Where slskd writes completed files inside its container — also the
         # download-worker's bind mount target so paths resolve in both. We need
         # this because slskd's transfer API doesn't include a localFilename
@@ -243,9 +257,32 @@ class SlskdHttpTransferClient:
         # and POST share the same budget instead of running unbounded.
         last_state: Optional[str] = None
         polls = 0
+        queued_remotely_since: Optional[float] = None
         while True:
             entry = await self._find_transfer_entry(uploader, filename)
             state = str(entry.get("state", "")) if entry else ""
+
+            # Fast-fail if the transfer has been sitting in the peer's upload
+            # queue for too long. Without this, the worker holds its slot for
+            # the full timeout_s (600 s) waiting on a peer that may never
+            # send a byte. Better to give up early and let retry try a
+            # different time (or a different candidate after exhaustion).
+            now_mono = asyncio.get_event_loop().time()
+            if _QUEUED_REMOTELY_TOKEN in state:
+                if queued_remotely_since is None:
+                    queued_remotely_since = now_mono
+                elif now_mono - queued_remotely_since > self._queued_remotely_timeout_s:
+                    raise SlskdTransferError(
+                        f"slskd transfer for {filename!r} from {uploader!r} "
+                        f"was {_QUEUED_REMOTELY_TOKEN!r} for "
+                        f"{self._queued_remotely_timeout_s}s — peer's queue "
+                        f"isn't moving; giving up"
+                    )
+            else:
+                # State moved off Queued, Remotely (or never matched it) —
+                # reset the stopwatch so a future re-queue doesn't reuse the
+                # old start time.
+                queued_remotely_since = None
 
             # Log on every state transition, and periodically otherwise,
             # so a transfer parked in a peer's upload queue is observable.
