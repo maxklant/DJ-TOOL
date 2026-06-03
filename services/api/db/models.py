@@ -241,7 +241,10 @@ class Fingerprint(Base):
     created_at: Mapped[datetime] = _ts_now()
 
     __table_args__ = (
-        Index("idx_fingerprints_chromaprint", "chromaprint_hash"),
+        # No direct index on chromaprint_hash — real Chromaprint hashes
+        # exceed btree's 2704-byte limit. Dedup compares by similarity, not
+        # exact match, so no index is needed on the raw text. If exact
+        # lookups are added later, use a functional MD5 index instead.
         Index(
             "idx_fingerprints_duplicate",
             "duplicate_of_track_id",

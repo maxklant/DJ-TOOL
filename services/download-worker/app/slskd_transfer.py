@@ -388,25 +388,32 @@ def _basename(name: str) -> str:
 def _walk_transfers(body: Any) -> list[dict[str, Any]]:
     """Yield every plausible transfer-entry dict from slskd's response.
 
-    Handles both the flat-list legacy shape and the nested
-    `[{directories: [{files: [...]}]}]` modern shape. Anything missing
-    `filename` is ignored.
+    slskd returns one of three shapes depending on version + endpoint:
+      A. flat list of file dicts:      `[{filename, state, ...}, ...]`
+      B. list of user objects:         `[{username, directories: [{files: [...]}]}, ...]`
+      C. single user object:           `{username, directories: [{files: [...]}]}`
+         (this is what the per-uploader endpoint returns in slskd 0.21+)
+
+    Any dict carrying `filename` is treated as a transfer entry.
     """
     out: list[dict[str, Any]] = []
 
-    def _add(items: Any) -> None:
-        if not isinstance(items, list):
+    def _add_dict(item: Any) -> None:
+        if not isinstance(item, dict):
             return
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            if "filename" in item:
-                out.append(item)
-            # Nested shapes:
-            if "files" in item:
-                _add(item["files"])
-            if "directories" in item:
-                _add(item["directories"])
+        if "filename" in item:
+            out.append(item)
+        if "files" in item:
+            _add(item["files"])
+        if "directories" in item:
+            _add(item["directories"])
+
+    def _add(items: Any) -> None:
+        if isinstance(items, list):
+            for item in items:
+                _add_dict(item)
+        elif isinstance(items, dict):
+            _add_dict(items)
 
     _add(body)
     return out
