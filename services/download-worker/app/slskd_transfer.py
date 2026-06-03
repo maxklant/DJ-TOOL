@@ -100,6 +100,7 @@ class SlskdHttpTransferClient:
         http_client: Optional[httpx.AsyncClient] = None,
         poll_interval_s: float = _POLL_INTERVAL_S,
         http_timeout_s: float = 60.0,
+        downloads_dir: str = "/downloads",
     ) -> None:
         if not base_url:
             raise ValueError("slskd base_url is required")
@@ -115,6 +116,12 @@ class SlskdHttpTransferClient:
             timeout=httpx.Timeout(http_timeout_s, connect=10.0),
         )
         self._poll_interval_s = poll_interval_s
+        # Where slskd writes completed files inside its container — also the
+        # download-worker's bind mount target so paths resolve in both. We need
+        # this because slskd's transfer API doesn't include a localFilename
+        # field; we infer the path from the uploader's filename (slskd uses
+        # `<downloads_dir>/<innermost-uploader-dir>/<basename>`).
+        self._downloads_dir = downloads_dir.rstrip("/")
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -166,9 +173,7 @@ class SlskdHttpTransferClient:
         if existing is not None:
             state = str(existing.get("state", ""))
             if _is_success(state):
-                local = existing.get("localFilename") or existing.get(
-                    "localFileName"
-                )
+                local = self._resolve_local_path(entry=existing, filename=filename)
                 if local:
                     logger.info(
                         "transfer_already_succeeded",
@@ -176,10 +181,11 @@ class SlskdHttpTransferClient:
                             "uploader": uploader,
                             "file_name": _basename(filename),
                             "state": state,
+                            "local_path": str(local),
                             "phase": "transfer.already_succeeded",
                         },
                     )
-                    return Path(str(local))
+                    return local
             if not _is_terminal(state):
                 logger.info(
                     "transfer_already_in_flight",
@@ -264,13 +270,13 @@ class SlskdHttpTransferClient:
 
             if _is_terminal(state):
                 if _is_success(state):
-                    local = entry.get("localFilename") or entry.get(
-                        "localFileName"
+                    local = self._resolve_local_path(
+                        entry=entry, filename=filename
                     )
-                    if not local:
+                    if local is None:
                         raise SlskdTransferError(
-                            f"slskd reported {state} but no localFilename "
-                            f"for {filename!r} from {uploader!r}"
+                            f"slskd reported {state} but no resolvable local "
+                            f"path for {filename!r} from {uploader!r}"
                         )
                     logger.info(
                         "transfer_succeeded",
@@ -282,13 +288,47 @@ class SlskdHttpTransferClient:
                             "phase": "transfer.succeeded",
                         },
                     )
-                    return Path(str(local))
+                    return local
                 raise SlskdTransferError(
                     f"slskd transfer ended in non-success state {state!r} "
                     f"for {filename!r} from {uploader!r}"
                 )
             await asyncio.sleep(self._poll_interval_s)
             polls += 1
+
+    def _resolve_local_path(
+        self, *, entry: dict[str, Any], filename: str
+    ) -> Optional[Path]:
+        """Where slskd actually wrote the file. Prefers a `localFilename` field
+        from the daemon's response (newer slskd versions include it); falls
+        back to inferring `<downloads_dir>/<innermost-uploader-dir>/<basename>`
+        from the uploader's filename (older versions, including the one in
+        production as of 2026-06, omit the field entirely).
+
+        Only returns a path that actually exists on disk — slskd's transfers
+        endpoint occasionally lies about completion under heavy load.
+        """
+        # Prefer the explicit field if present — when slskd sets it, the
+        # daemon is reporting the path authoritatively.
+        explicit = entry.get("localFilename") or entry.get("localFileName")
+        if explicit:
+            return Path(str(explicit))
+
+        # Fall back to inference. slskd writes to:
+        #   <downloads_dir>/<innermost-uploader-dir>/<basename>
+        # If the uploader's filename has no directory, we just use the
+        # downloads_dir + basename.
+        normalized = filename.replace("\\", "/")
+        parts = [p for p in normalized.split("/") if p]
+        if not parts:
+            return None
+        if len(parts) == 1:
+            candidate = Path(self._downloads_dir) / parts[-1]
+        else:
+            candidate = Path(self._downloads_dir) / parts[-2] / parts[-1]
+        if candidate.exists():
+            return candidate
+        return None
 
     async def _find_transfer_entry(
         self, uploader: str, filename: str

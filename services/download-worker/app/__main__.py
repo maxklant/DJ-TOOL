@@ -28,6 +28,7 @@ async def main() -> None:
     slskd = SlskdHttpTransferClient(
         base_url=settings.slskd_host,
         api_key=settings.slskd_api_key,
+        downloads_dir=settings.slskd_downloads,
     )
     worker = DownloadWorker(
         redis,

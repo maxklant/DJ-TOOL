@@ -31,6 +31,7 @@ class Settings(BaseSettings):
 
     slskd_host: str = Field(default="", alias="SLSKD_HOST")
     slskd_api_key: str = Field(default="", alias="SLSKD_API_KEY")
+    slskd_downloads: str = Field(default="/downloads", alias="SLSKD_DOWNLOADS")
 
     music_library_path: str = Field(default="", alias="MUSIC_LIBRARY_PATH")
     archive_path: str = Field(default="", alias="ARCHIVE_PATH")

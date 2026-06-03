@@ -28,16 +28,25 @@ metadata-worker uses librosa's audioread/ffmpeg path for MP3 — see its own
 loader. The fingerprint-worker doesn't need samples (fpcalc decodes the file
 itself), so MP3 fingerprinting works through `FpcalcFingerprinter`.
 """
-from shared.audio_io.fixtures import (
-    FixtureSet,
-    SAMPLE_RATE,
-    generate_fixtures,
-    make_click_track,
-)
 from shared.audio_io.readers import (
     FpcalcFingerprinter,
     MutagenSoundfileReader,
 )
+
+# Fixtures are lazy-imported: they pull in `soundfile` (libsndfile bindings),
+# which is a test-only dependency. fingerprint-worker / metadata-worker /
+# validation-worker need the production readers above, but only the test
+# conftests need the fixture generators. Importing them eagerly forced every
+# worker image to ship soundfile or crash at boot.
+_LAZY_FIXTURE_NAMES = {"FixtureSet", "SAMPLE_RATE", "generate_fixtures", "make_click_track"}
+
+
+def __getattr__(name: str):
+    if name in _LAZY_FIXTURE_NAMES:
+        from shared.audio_io import fixtures as _fixtures
+        return getattr(_fixtures, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "FixtureSet",
