@@ -99,15 +99,20 @@ class SlskdHttpTransferClient:
         *,
         http_client: Optional[httpx.AsyncClient] = None,
         poll_interval_s: float = _POLL_INTERVAL_S,
+        http_timeout_s: float = 60.0,
     ) -> None:
         if not base_url:
             raise ValueError("slskd base_url is required")
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._owns_client = http_client is None
+        # httpx defaults to 5s read timeout — too short when slskd is busy
+        # enumerating many in-flight transfers. 60s catches a slow daemon
+        # without letting a truly dead connection hang forever.
         self._client = http_client or httpx.AsyncClient(
             base_url=self._base_url,
             headers={"X-API-Key": self._api_key},
+            timeout=httpx.Timeout(http_timeout_s, connect=10.0),
         )
         self._poll_interval_s = poll_interval_s
 
