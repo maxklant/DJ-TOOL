@@ -144,6 +144,16 @@ services:
       dockerfile: services/scoring-worker/Dockerfile
     container_name: dj-scoring-worker
 
+  # Drains queue:review.requested → review_queue rows so the Tinder UI's
+  # review bucket has tracks to swipe through. Without this, scoring-worker's
+  # review emissions accumulate unread and ~40% of every playlist is lost.
+  review-seeder:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/review-seeder/Dockerfile
+    container_name: dj-review-seeder
+
   download-worker:
     <<: *worker-base
     build:
