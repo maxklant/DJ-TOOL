@@ -218,8 +218,8 @@ async def test_handle_runs_all_queries_when_below_early_stop(
     """No early-stop fires when each query returns at most one result and
     the cumulative pool stays below the threshold. The worker should hit
     slskd for every query (5 primary + 4 bonus = 9 with the default
-    EXTENDED-mix fixture). The first 5 calls must match the DOMAIN_RULES.md
-    primary suffix order."""
+    EXTENDED-mix fixture). Order is no longer asserted — queries now run
+    in parallel via asyncio.as_completed."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
     # Only seed query #1 with a result; the rest return empty.
@@ -227,11 +227,24 @@ async def test_handle_runs_all_queries_when_below_early_stop(
 
     await worker.handle(event)
 
-    # 5 primary + 4 bonus (reverse × 2, title-only × 2).
+    # All 9 queries attempted (set-based — parallel as_completed doesn't
+    # guarantee call order).
     assert len(slskd_stub.calls) == 9
-    primary_suffixes = ["Extended Mix FLAC", "Club Mix", "Original Mix", "FLAC", "320"]
-    for call, suffix in zip(slskd_stub.calls[:5], primary_suffixes):
-        assert call.endswith(suffix)
+    calls = set(slskd_stub.calls)
+    assert calls == {
+        # Primary 5 against "deadmau5 strobe" base.
+        "deadmau5 strobe Extended Mix FLAC",
+        "deadmau5 strobe Club Mix",
+        "deadmau5 strobe Original Mix",
+        "deadmau5 strobe FLAC",
+        "deadmau5 strobe 320",
+        # Bonus 2 against "strobe deadmau5" (reverse) base.
+        "strobe deadmau5 Extended Mix",
+        "strobe deadmau5 FLAC",
+        # Bonus 2 against "strobe" (title-only) base.
+        "strobe Extended Mix",
+        "strobe FLAC",
+    }
 
 
 async def test_handle_caches_search_results_in_redis_with_ttl(
@@ -429,13 +442,44 @@ async def test_run_once_consumes_track_normalized_and_emits_search_completed(
     assert pending == []
 
 
-async def test_early_stop_fires_when_pool_exceeds_threshold(
-    db_session, redis, worker, slskd_stub
+async def test_early_stop_cancels_in_flight_queries(
+    db_session, redis, db_sessionmaker
 ):
-    """Query #1 returns 12 unique files (above EARLY_STOP_RESULT_COUNT = 10).
-    The worker should stop before issuing query #2."""
+    """One query returns >EARLY_STOP_RESULT_COUNT fast; the other 8 hang.
+
+    Under parallel `as_completed`, the fast one completes first, pool
+    exceeds threshold, the loop breaks, and the 8 hangers are cancelled.
+    If the cancel didn't work, this test would hang for 3600 s.
+    """
+    import asyncio as _asyncio
+    from app.slskd_client import SlskdFile
+
+    class _FastOneStub:
+        """Returns canned files for ONE query, hangs forever for any other.
+
+        Records every call. `awoke` counts how many of the hang paths actually
+        executed past their sleep — should be 0 because the loop breaks
+        before any hang resolves naturally.
+        """
+
+        def __init__(self, fast_query: str, fast_files: list[SlskdFile]) -> None:
+            self._fast_query = fast_query
+            self._fast_files = fast_files
+            self.calls: list[str] = []
+            self.awoke: int = 0
+
+        async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
+            self.calls.append(query)
+            if query == self._fast_query:
+                return list(self._fast_files)
+            # Hang until cancelled — never returns by itself.
+            await _asyncio.sleep(3600)
+            self.awoke += 1
+            return []
+
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
+    fast_query = "deadmau5 strobe Extended Mix FLAC"
     many = [
         make_slskd_file(
             uploader=f"uploader_{i}",
@@ -443,10 +487,20 @@ async def test_early_stop_fires_when_pool_exceeds_threshold(
         )
         for i in range(EARLY_STOP_RESULT_COUNT + 2)
     ]
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", many)
 
-    await worker.handle(event)
+    stub = _FastOneStub(fast_query=fast_query, fast_files=many)
+    worker = SearchWorker(
+        redis,
+        slskd=stub,
+        sessionmaker=db_sessionmaker,
+        per_query_timeout_s=5.0,
+    )
+    await worker.start()
 
-    # Only one query attempted.
-    assert len(slskd_stub.calls) == 1
-    assert slskd_stub.calls[0].endswith("Extended Mix FLAC")
+    await _asyncio.wait_for(worker.handle(event), timeout=5.0)
+
+    # All 9 queries were initiated.
+    assert len(stub.calls) == 9
+    # None of the hang-path queries got past their sleep — early-stop cancelled
+    # them before they could complete naturally.
+    assert stub.awoke == 0

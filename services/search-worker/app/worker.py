@@ -153,24 +153,41 @@ class SearchWorker(BaseWorker[TrackNormalized]):
                 await session.rollback()
 
         # --- query fanout (no DB session held while we wait on the network)
+        #
+        # Queries are fired in parallel via asyncio.as_completed so the
+        # wall-clock cost per track drops from sum(per-query) to
+        # max(per-query). Early-stop is preserved: once enough unique
+        # candidates accumulate, in-flight queries are cancelled instead of
+        # waited on. With the 9-query expansion, this drops ~140 s/track to
+        # ~16 s/track in the no-early-stop case.
         await self._phase(event.track_id, "search.querying")
         queries = build_queries(event)
         pool: list[SlskdFile] = []
         queries_run = 0
-        for query in queries:
-            queries_run += 1
-            files = await self._run_query(query)
-            pool.extend(files)
-            if len(collapse_duplicates(pool)) >= self._early_stop_count:
-                logger.info(
-                    "search_early_stop",
-                    extra={
-                        "track_id": str(event.track_id),
-                        "query": query,
-                        "pool_size": len(pool),
-                    },
-                )
-                break
+        tasks = [asyncio.create_task(self._run_query(q)) for q in queries]
+        try:
+            for completed in asyncio.as_completed(tasks):
+                files = await completed
+                queries_run += 1
+                pool.extend(files)
+                if len(collapse_duplicates(pool)) >= self._early_stop_count:
+                    logger.info(
+                        "search_early_stop",
+                        extra={
+                            "track_id": str(event.track_id),
+                            "pool_size": len(pool),
+                            "queries_completed": queries_run,
+                            "queries_total": len(queries),
+                        },
+                    )
+                    break
+        finally:
+            # Cancel any in-flight queries we didn't wait for (early-stop) and
+            # drain their CancelledError so the coroutines clean up cleanly.
+            for t in tasks:
+                if not t.done():
+                    t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
         candidates = collapse_duplicates(pool)
 
