@@ -294,6 +294,45 @@ class TestSlskdHttpTransferClient:
             )
         await client.aclose()
 
+    async def test_download_fast_fails_on_no_byte_progress(self) -> None:
+        """A transfer that's `InProgress` (not Queued) but isn't sending any
+        bytes for `no_progress_timeout_s` is given up on. Catches the
+        "stalled mid-stream" pathology that the queued-remotely check
+        doesn't cover."""
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.method == "POST":
+                return httpx.Response(200, json={"ok": True})
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "filename": "song.flac",
+                        "state": "InProgress",
+                        "bytesTransferred": 0,
+                        "size": 10_000_000,
+                        "localFilename": None,
+                    }
+                ],
+            )
+
+        client = SlskdHttpTransferClient(
+            base_url="http://slskd.test",
+            api_key="k",
+            http_client=_mock_client(handler),
+            poll_interval_s=0.02,
+            queued_remotely_timeout_s=10.0,  # high so #1 doesn't fire first
+            no_progress_timeout_s=0.1,       # collapse the 3-min default
+        )
+        with pytest.raises(SlskdTransferError, match="no byte progress"):
+            await client.download(
+                uploader="uploader",
+                filename="song.flac",
+                size=10_000_000,
+                timeout_s=5.0,
+            )
+        await client.aclose()
+
     async def test_download_fast_fails_on_long_queued_remotely(self) -> None:
         """A transfer stuck `Queued, Remotely` past `queued_remotely_timeout_s`
         is given up on early — the worker shouldn't hold its slot for the full

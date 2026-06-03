@@ -55,6 +55,15 @@ _PROGRESS_LOG_EVERY_POLLS = 60
 # real peer to start uploading once we're at the head of its queue.
 _QUEUED_REMOTELY_TIMEOUT_S = 300.0
 
+# How long a transfer is allowed to make ZERO byte progress in any non-
+# terminal state before we give up. This catches the "InProgress but
+# stalled" pathology where slskd reports the transfer is moving but
+# bytesTransferred isn't actually growing (seen in production when the
+# peer's connection drops mid-transfer but slskd doesn't reclassify).
+# 180 s is generous — a real peer on any reasonable connection sends at
+# least a few KB every 3 minutes.
+_NO_PROGRESS_TIMEOUT_S = 180.0
+
 # State string fragment that identifies "Queued in remote peer's upload queue".
 _QUEUED_REMOTELY_TOKEN = "Queued, Remotely"
 
@@ -114,6 +123,7 @@ class SlskdHttpTransferClient:
         http_timeout_s: float = 60.0,
         downloads_dir: str = "/downloads",
         queued_remotely_timeout_s: float = _QUEUED_REMOTELY_TIMEOUT_S,
+        no_progress_timeout_s: float = _NO_PROGRESS_TIMEOUT_S,
     ) -> None:
         if not base_url:
             raise ValueError("slskd base_url is required")
@@ -130,6 +140,7 @@ class SlskdHttpTransferClient:
         )
         self._poll_interval_s = poll_interval_s
         self._queued_remotely_timeout_s = queued_remotely_timeout_s
+        self._no_progress_timeout_s = no_progress_timeout_s
         # Where slskd writes completed files inside its container — also the
         # download-worker's bind mount target so paths resolve in both. We need
         # this because slskd's transfer API doesn't include a localFilename
@@ -258,16 +269,18 @@ class SlskdHttpTransferClient:
         last_state: Optional[str] = None
         polls = 0
         queued_remotely_since: Optional[float] = None
+        last_bytes_transferred: int = 0
+        last_byte_progress_at: Optional[float] = None
         while True:
             entry = await self._find_transfer_entry(uploader, filename)
             state = str(entry.get("state", "")) if entry else ""
-
-            # Fast-fail if the transfer has been sitting in the peer's upload
-            # queue for too long. Without this, the worker holds its slot for
-            # the full timeout_s (600 s) waiting on a peer that may never
-            # send a byte. Better to give up early and let retry try a
-            # different time (or a different candidate after exhaustion).
+            bytes_transferred = (
+                int(entry.get("bytesTransferred", 0)) if entry else 0
+            )
             now_mono = asyncio.get_event_loop().time()
+
+            # Fast-fail #1: parked "Queued, Remotely" too long. Peer has us in
+            # its upload queue but isn't moving us toward the front.
             if _QUEUED_REMOTELY_TOKEN in state:
                 if queued_remotely_since is None:
                     queued_remotely_since = now_mono
@@ -280,9 +293,27 @@ class SlskdHttpTransferClient:
                     )
             else:
                 # State moved off Queued, Remotely (or never matched it) —
-                # reset the stopwatch so a future re-queue doesn't reuse the
-                # old start time.
+                # reset the stopwatch.
                 queued_remotely_since = None
+
+            # Fast-fail #2: no byte progress for too long. Catches "InProgress
+            # but stalled" — slskd reports the transfer is still active but
+            # bytesTransferred isn't growing (peer's connection dropped
+            # mid-stream, etc.). This is more general than #1 but slightly
+            # tighter (3 min vs 5 min) because once a real transfer is
+            # in-flight any decent peer makes some progress every few minutes.
+            if bytes_transferred > last_bytes_transferred:
+                last_bytes_transferred = bytes_transferred
+                last_byte_progress_at = now_mono
+            elif last_byte_progress_at is None:
+                # First poll — start the stopwatch from now.
+                last_byte_progress_at = now_mono
+            elif now_mono - last_byte_progress_at > self._no_progress_timeout_s:
+                raise SlskdTransferError(
+                    f"slskd transfer for {filename!r} from {uploader!r} made "
+                    f"no byte progress for {self._no_progress_timeout_s}s "
+                    f"(state={state!r}, bytes={bytes_transferred}); giving up"
+                )
 
             # Log on every state transition, and periodically otherwise,
             # so a transfer parked in a peer's upload queue is observable.
