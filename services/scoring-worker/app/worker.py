@@ -54,6 +54,7 @@ from shared.scoring import (
     RankedResult,
     rank_candidates,
 )
+from shared.config import get_settings
 from shared.worker.base import BaseWorker
 
 logger = logging.getLogger("scoring-worker")
@@ -231,7 +232,25 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
             )
             return
 
-        if result.decision_outcome.decision == "review":
+        # Test/dev override: SCORING_AUTO_ACCEPT_ALL=true forces every track
+        # with a winner to emit candidate.scored with decision="auto",
+        # bypassing the review queue + the reject path. Used to drain large
+        # playlists end-to-end without manual swiping. The winner here is the
+        # highest-scoring candidate regardless of gap or absolute-score
+        # thresholds — caller is responsible for understanding that lower-
+        # quality picks will land in the library.
+        force_auto = bool(get_settings().scoring_auto_accept_all)
+        if force_auto:
+            logger.info(
+                "scoring_force_auto_override",
+                extra={
+                    "track_id": str(event.track_id),
+                    "original_decision": result.decision_outcome.decision,
+                    "winner_score": result.winner.score,
+                },
+            )
+
+        if not force_auto and result.decision_outcome.decision == "review":
             ranked_ids = [
                 c.candidate_id for c in result.ranked if not c.rejected_pre_score
             ]
@@ -261,6 +280,12 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
             return
 
         # auto OR reject — both emit candidate.scored with the winner's id.
+        # Under the auto-accept-all override, even tracks the rules called
+        # "reject" or "review" get emitted as decision="auto" so the
+        # download-worker picks them up.
+        emitted_decision = (
+            "auto" if force_auto else result.decision_outcome.decision
+        )
         out = CandidateScored(
             event_id=derive_event_id("candidate.scored", event.event_id),
             emitted_at=self._now(),
@@ -270,7 +295,7 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
             candidate_id=result.winner.candidate_id,
             score=float(result.winner.score),
             confidence=result.confidence,
-            decision=result.decision_outcome.decision,
+            decision=emitted_decision,
             gap_to_runner_up=float(result.gap_to_runner_up),
         )
         await self.publisher.publish(out)

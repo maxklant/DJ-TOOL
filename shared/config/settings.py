@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     slskd_api_key: str = Field(default="", alias="SLSKD_API_KEY")
     slskd_downloads: str = Field(default="/downloads", alias="SLSKD_DOWNLOADS")
 
+    # Test/dev override. When true, scoring-worker auto-accepts ANY track
+    # whose top candidate has a positive score — bypasses the review queue
+    # entirely (review/reject decisions are emitted as `decision="auto"`).
+    # Use to drain large playlists end-to-end without manual swiping.
+    # Tracks with `winner is None` still go to FAILED_REVIEW (nothing found).
+    scoring_auto_accept_all: bool = Field(
+        default=False, alias="SCORING_AUTO_ACCEPT_ALL"
+    )
+
     music_library_path: str = Field(default="", alias="MUSIC_LIBRARY_PATH")
     archive_path: str = Field(default="", alias="ARCHIVE_PATH")
     export_path: str = Field(default="", alias="EXPORT_PATH")
