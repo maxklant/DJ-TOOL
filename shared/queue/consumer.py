@@ -134,6 +134,60 @@ class EventConsumer:
     async def ack(self, message_id: str) -> int:
         return await self.redis.xack(self.stream, self.group, message_id)
 
+    async def claim_stale(self, *, min_idle_ms: int, count: int = 100) -> int:
+        """Reclaim PEL entries idle for at least `min_idle_ms` to this consumer.
+
+        Used at worker startup: a process killed mid-tick leaves messages in
+        its old consumer's PEL. Without claim, those messages sit forever (the
+        new process boots with a fresh consumer name and only `>` reads
+        new-to-the-group messages, not PEL of dead consumers).
+
+        Returns the number of messages claimed. Uses Redis 6.2+ `XAUTOCLAIM`,
+        which atomically scans the group's PEL and transfers ownership in one
+        round trip.
+        """
+        try:
+            result = await self.redis.xautoclaim(
+                name=self.stream,
+                groupname=self.group,
+                consumername=self.consumer_name,
+                min_idle_time=min_idle_ms,
+                start_id="0-0",
+                count=count,
+                justid=True,
+            )
+        except (ResponseError, AttributeError) as exc:
+            # fakeredis or pre-6.2 Redis without XAUTOCLAIM. Best-effort:
+            # log and continue. The worker still functions; stale PEL just
+            # has to be cleared manually.
+            logger.warning(
+                "claim_stale_unsupported",
+                extra={"stream": self.stream, "reason": str(exc)},
+            )
+            return 0
+
+        # Return shape varies across implementations:
+        #   real redis-py:  (next_cursor, [claimed_ids], [deleted_ids?])
+        #   fakeredis 2.x:  [claimed_ids...]  (flat list of IDs)
+        # Pick the first nested list we see; if none, the whole result IS the
+        # claimed list (fakeredis shape).
+        if not result:
+            return 0
+        nested = next((x for x in result if isinstance(x, list)), None)
+        claimed_ids = nested if nested is not None else list(result)
+        if claimed_ids:
+            logger.info(
+                "claim_stale_reclaimed",
+                extra={
+                    "stream": self.stream,
+                    "group": self.group,
+                    "consumer": self.consumer_name,
+                    "count": len(claimed_ids),
+                    "min_idle_ms": min_idle_ms,
+                },
+            )
+        return len(claimed_ids)
+
 
 def _to_str(value: Any) -> str:
     if isinstance(value, bytes):

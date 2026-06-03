@@ -62,6 +62,11 @@ GEAR_BACKOFF_SECONDS = 30
 DEFAULT_BATCH = 10
 DEFAULT_BLOCK_MS = 5_000
 
+# How long a PEL entry must be idle before startup reclaim picks it up.
+# 60 s comfortably outlives a graceful restart (~5 s) while not racing
+# with a live worker mid-tick on a slow batch.
+STARTUP_PEL_RECLAIM_MIN_IDLE_MS = 60_000
+
 
 class BaseWorker(ABC, Generic[EventT]):
     """Universal worker base. Subclasses implement `handle()` only."""
@@ -111,6 +116,13 @@ class BaseWorker(ABC, Generic[EventT]):
 
     async def start(self) -> None:
         await self.consumer.ensure_group()
+        # Reclaim any PEL entries left by a previously-killed worker process
+        # in this group. Without this, every restart strands in-flight events
+        # in the old consumer's PEL forever — we hit this 4× in the
+        # 2026-06 live test before adding the reclaim.
+        await self.consumer.claim_stale(
+            min_idle_ms=STARTUP_PEL_RECLAIM_MIN_IDLE_MS
+        )
         self._group_initialized = True
 
     async def stop(self) -> None:
@@ -158,14 +170,28 @@ class BaseWorker(ABC, Generic[EventT]):
             return 0
 
         try:
+            # Process pending + new in parallel via asyncio.gather. Each
+            # worker's handle() is responsible for its own intra-worker
+            # concurrency control (download has _transfer_semaphore,
+            # validation-stage2 / metadata / fingerprint have
+            # _analysis_semaphore). Per-event DB sessions are opened inside
+            # handle() so they don't share state across the batch.
+            #
+            # Without parallelism the per-event semaphores were dead code:
+            # the for-loop never had more than one handle() in flight, so
+            # cap=6 transfers behaved like cap=1.
             n_pending = await self._process_pending(pending)
-            for msg in new_messages:
-                await self._process(msg)
-                # Refresh the slot TTL between messages — a long batch
-                # (e.g. 10× a 600s slskd transfer) could otherwise outlive
-                # the leak-recovery TTL set by try_acquire and have the
-                # slot freed out from under it.
+            if new_messages:
+                # Refresh the slot TTL once before the parallel fan-out so a
+                # long-running batch (e.g. multiple 600s slskd transfers in
+                # flight) can't outlive the leak-recovery TTL set on acquire.
+                # Refreshing per-message is no longer meaningful since they
+                # all run concurrently.
                 await self.gear.refresh(self.LANE)
+                await asyncio.gather(
+                    *(self._process(msg) for msg in new_messages),
+                    return_exceptions=False,
+                )
             return n_pending + len(new_messages)
         finally:
             await self.gear.release(self.LANE)
@@ -176,18 +202,28 @@ class BaseWorker(ABC, Generic[EventT]):
         return await self._process_pending(pending)
 
     async def _process_pending(self, pending: list[ParsedMessage]) -> int:
-        """Process the due entries from an already-read PEL batch."""
+        """Process the due entries from an already-read PEL batch in parallel.
+
+        Each entry's backoff is checked first; only due entries fire handle().
+        Same gather pattern as new_messages in _tick — per-event semaphores
+        in subclass handle()s are the intra-worker concurrency control.
+        """
         if not pending:
             return 0
-        processed = 0
-        for msg in pending:
+
+        async def _gated(msg: ParsedMessage) -> int:
             if not await self.retry_scheduler.is_due(msg.event_type, msg.event_id):
-                # Backoff still in flight; leave the message in PEL for a later tick.
-                continue
+                return 0
             await self._process(msg)
-            await self.gear.refresh(self.LANE)
-            processed += 1
-        return processed
+            return 1
+
+        # Refresh once before fan-out for the same reason as _tick.
+        await self.gear.refresh(self.LANE)
+        results = await asyncio.gather(
+            *(_gated(msg) for msg in pending),
+            return_exceptions=False,
+        )
+        return sum(results)
 
     async def _process(self, msg: ParsedMessage) -> None:
         # Parse-stage: malformed payload → ack + DLQ. Don't block the stream.

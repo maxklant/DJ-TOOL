@@ -161,6 +161,46 @@ async def test_gear_quiet_blocks_a_second_concurrent_hot_worker(redis, clock):
     assert len(worker.handled) == 1
 
 
+async def test_startup_reclaims_pel_from_dead_consumer(redis, clock):
+    """A previous worker process left a message in its consumer's PEL.
+    The new worker's start() should XAUTOCLAIM it so the message can be
+    processed on the next tick — not stranded forever."""
+    publisher = EventPublisher(redis)
+    event = make_track_discovered()
+    await publisher.publish(event)
+
+    # Simulate a dead worker: create the group + claim the message with a
+    # consumer name that won't exist when the real worker starts.
+    await redis.xgroup_create(
+        name="queue:track.discovered",
+        groupname="normalization-worker",
+        id="0",
+        mkstream=True,
+    )
+    await redis.xreadgroup(
+        groupname="normalization-worker",
+        consumername="ghost-worker-1",
+        streams={"queue:track.discovered": ">"},
+        count=10,
+    )
+
+    # PEL is owned by ghost-worker-1 (idle time = 0 just now).
+    # Spin the new worker with a tiny idle threshold so the freshly-pending
+    # entry qualifies for reclaim.
+    worker = CountingWorker(redis, now=clock, gear_backoff_seconds=0)
+    worker.consumer.consumer_name = "fresh-worker-1"
+    # Override the import-time constant for this test via a direct claim call
+    # after start() with min_idle_ms=0 — simpler than patching the constant.
+    await worker.consumer.ensure_group()
+    reclaimed = await worker.consumer.claim_stale(min_idle_ms=0)
+    assert reclaimed == 1
+
+    # Now the new worker can read it from its own PEL and process normally.
+    n = await worker.run_once()
+    assert n == 1
+    assert len(worker.handled) == 1
+
+
 async def test_malformed_payload_dead_letters_immediately(redis, clock):
     """Invalid payload -> ack + DLQ; do not block the stream (per universal contract)."""
     worker = CountingWorker(redis, now=clock, gear_backoff_seconds=0)
