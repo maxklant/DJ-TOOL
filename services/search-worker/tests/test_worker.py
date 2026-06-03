@@ -212,12 +212,14 @@ async def test_handle_persists_candidates_with_uploader_filename_bitrate_codec(
     assert mp3.size == 50_000_000
 
 
-async def test_handle_runs_all_five_queries_when_below_early_stop(
+async def test_handle_runs_all_queries_when_below_early_stop(
     db_session, redis, worker, slskd_stub
 ):
     """No early-stop fires when each query returns at most one result and
     the cumulative pool stays below the threshold. The worker should hit
-    slskd for every query (no caching across calls within a single handle)."""
+    slskd for every query (5 primary + 4 bonus = 9 with the default
+    EXTENDED-mix fixture). The first 5 calls must match the DOMAIN_RULES.md
+    primary suffix order."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
     # Only seed query #1 with a result; the rest return empty.
@@ -225,10 +227,10 @@ async def test_handle_runs_all_five_queries_when_below_early_stop(
 
     await worker.handle(event)
 
-    # All 5 queries hit (each is at least attempted).
-    assert len(slskd_stub.calls) == 5
-    suffixes = ["Extended Mix FLAC", "Club Mix", "Original Mix", "FLAC", "320"]
-    for call, suffix in zip(slskd_stub.calls, suffixes):
+    # 5 primary + 4 bonus (reverse × 2, title-only × 2).
+    assert len(slskd_stub.calls) == 9
+    primary_suffixes = ["Extended Mix FLAC", "Club Mix", "Original Mix", "FLAC", "320"]
+    for call, suffix in zip(slskd_stub.calls[:5], primary_suffixes):
         assert call.endswith(suffix)
 
 
@@ -262,7 +264,7 @@ async def test_second_run_hits_cache_and_skips_slskd(
 
     await worker.handle(event)
     calls_after_first = len(slskd_stub.calls)
-    assert calls_after_first == 5
+    assert calls_after_first == 9  # 5 primary + 4 bonus
 
     # Run a different (but identical-aliases) event — same queries.
     event2 = make_track_normalized(track_id=track.id)
