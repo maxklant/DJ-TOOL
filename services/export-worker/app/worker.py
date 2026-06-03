@@ -54,6 +54,7 @@ from shared.queue.events import (
 )
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("export-worker")
 
@@ -191,13 +192,28 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
             )
 
             # --- status transition --------------------------------------
+            # Lenient: once the file has been copied to EXPORT_PATH and the
+            # fingerprint verdict is non-duplicate, the track is "done"
+            # regardless of which intermediate status it's currently sitting
+            # at. Pre-refactor this was strictly FINGERPRINTED → EXPORTED
+            # and races elsewhere (parallel ticks under refactor B) left
+            # tracks "exported on disk" but stuck at REJECTED/DOWNLOADING in
+            # the DB. EXPORTED is terminal; we only refuse to overwrite it.
             async with sessionmaker() as session:
-                track_post = await session.get(Track, event.track_id)
-                if (
-                    track_post is not None
-                    and track_post.status == TrackStatus.FINGERPRINTED
-                ):
-                    track_post.status = TrackStatus.EXPORTED
+                await advance_track_status(
+                    session,
+                    event.track_id,
+                    allowed_from={
+                        TrackStatus.DOWNLOADING,
+                        TrackStatus.DOWNLOADED,
+                        TrackStatus.VALIDATING,
+                        TrackStatus.PENDING_ENRICHMENT,
+                        TrackStatus.ENRICHING,
+                        TrackStatus.FINGERPRINTED,
+                        TrackStatus.REJECTED,
+                    },
+                    to=TrackStatus.EXPORTED,
+                )
                 await session.commit()
 
         # --- emit -----------------------------------------------------------

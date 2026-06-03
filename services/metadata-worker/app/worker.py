@@ -58,6 +58,7 @@ from shared.queue.events import (
 from shared.validation.models import AudioReader
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("metadata-worker")
 
@@ -241,12 +242,12 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
 
         # --- status transition ----------------------------------------------
         async with sessionmaker() as session:
-            track_post = await session.get(Track, event.track_id)
-            if (
-                track_post is not None
-                and track_post.status == TrackStatus.PENDING_ENRICHMENT
-            ):
-                track_post.status = TrackStatus.ENRICHING
+            await advance_track_status(
+                session,
+                event.track_id,
+                allowed_from={TrackStatus.PENDING_ENRICHMENT},
+                to=TrackStatus.ENRICHING,
+            )
             await session.commit()
 
         # --- emit -----------------------------------------------------------

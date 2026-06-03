@@ -62,6 +62,7 @@ from shared.queue.events import (
 from shared.validation.models import Fingerprinter
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("fingerprint-worker")
 
@@ -322,13 +323,17 @@ class FingerprintWorker(BaseWorker[ValidationCompleted]):
                 )
             )
 
-            # Status transition (only from PENDING_ENRICHMENT or ENRICHING).
-            track_post = await session.get(Track, event.track_id)
-            if track_post is not None and track_post.status in {
-                TrackStatus.PENDING_ENRICHMENT,
-                TrackStatus.ENRICHING,
-            }:
-                track_post.status = TrackStatus.FINGERPRINTED
+            # Atomic transition from PENDING_ENRICHMENT or ENRICHING to
+            # FINGERPRINTED. Skips silently if another worker raced.
+            await advance_track_status(
+                session,
+                event.track_id,
+                allowed_from={
+                    TrackStatus.PENDING_ENRICHMENT,
+                    TrackStatus.ENRICHING,
+                },
+                to=TrackStatus.FINGERPRINTED,
+            )
 
             await session.commit()
 

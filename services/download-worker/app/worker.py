@@ -54,6 +54,7 @@ from shared.queue.events import (
 )
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("download-worker")
 
@@ -247,11 +248,16 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                 uploader = candidate.uploader
                 filename = candidate.filename
                 size = candidate.size or 0
-                if track.status == TrackStatus.SCORED:
-                    track.status = TrackStatus.DOWNLOADING
-                    await session.commit()
-                else:
-                    await session.rollback()
+                # Atomic SCORED → DOWNLOADING (no-op if another worker raced
+                # ahead). Don't commit here — the calling block's `async with`
+                # boundary handles it.
+                await advance_track_status(
+                    session,
+                    event.track_id,
+                    allowed_from={TrackStatus.SCORED},
+                    to=TrackStatus.DOWNLOADING,
+                )
+                await session.commit()
                 file_path = None
                 filesize = 0
                 hash_sha256 = ""
@@ -355,12 +361,12 @@ class DownloadWorker(BaseWorker[CandidateScored]):
                         status="completed",
                     )
                 )
-                track_post = await session.get(Track, event.track_id)
-                if (
-                    track_post is not None
-                    and track_post.status == TrackStatus.DOWNLOADING
-                ):
-                    track_post.status = TrackStatus.DOWNLOADED
+                await advance_track_status(
+                    session,
+                    event.track_id,
+                    allowed_from={TrackStatus.DOWNLOADING},
+                    to=TrackStatus.DOWNLOADED,
+                )
                 await session.commit()
 
         # --- emit -----------------------------------------------------------

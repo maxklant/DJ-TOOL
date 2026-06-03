@@ -55,6 +55,7 @@ from shared.validation import (
 )
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("validation-worker")
 
@@ -128,13 +129,14 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
             expected_duration_ms = track.duration_ms
             file_path = Path(event.path)
 
-            # Advance DOWNLOADED → VALIDATING; only fires from DOWNLOADED to
-            # keep replays idempotent. (Track may be further along already.)
-            if track.status == TrackStatus.DOWNLOADED:
-                track.status = TrackStatus.VALIDATING
-                await session.commit()
-            else:
-                await session.rollback()
+            # Atomic DOWNLOADED → VALIDATING. Race-safe under parallel ticks.
+            await advance_track_status(
+                session,
+                event.track_id,
+                allowed_from={TrackStatus.DOWNLOADED},
+                to=TrackStatus.VALIDATING,
+            )
+            await session.commit()
 
         # --- audio analysis (no DB session held) -----------------------------
         if existing_result is None:
@@ -164,9 +166,7 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
                         reason=result.reason,
                     )
                 )
-            track_post = await session.get(Track, event.track_id)
-            if track_post is not None:
-                _apply_stage1_status_transition(track_post, result)
+            await _apply_stage1_status_transition(session, event.track_id, result)
             await session.commit()
 
         await self._emit_stage1(event=event, result=result)
@@ -303,9 +303,7 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
                         reason=result.reason,
                     )
                 )
-            track_post = await session.get(Track, event.track_id)
-            if track_post is not None:
-                _apply_stage2_status_transition(track_post, result)
+            await _apply_stage2_status_transition(session, event.track_id, result)
             await session.commit()
 
         await self._emit_stage2(event=event, result=result)
@@ -395,29 +393,48 @@ def _stage2_result_from_row(row: Validation) -> Stage2Result:
 # Status transition helpers                                                     #
 # ============================================================================ #
 
-# Stage 1 outcome → next status, gated on the current status to avoid regress.
-# Stage 1 only advances FROM VALIDATING (we put it there at the top of handle).
-def _apply_stage1_status_transition(track: Track, result: Stage1Result) -> None:
-    if track.status != TrackStatus.VALIDATING:
-        return  # already moved forward — replay or downstream race; no-op.
+# Stage 1 outcome → next status. The atomic UPDATE (`advance_track_status`)
+# enforces the "only from VALIDATING" precondition at the DB layer, so
+# replays and parallel ticks are safe.
+async def _apply_stage1_status_transition(
+    session: AsyncSession, track_id: uuid.UUID, result: Stage1Result
+) -> None:
     if not result.valid:
-        track.status = TrackStatus.REJECTED
+        await advance_track_status(
+            session,
+            track_id,
+            allowed_from={TrackStatus.VALIDATING},
+            to=TrackStatus.REJECTED,
+        )
         return
     if result.suspicious:
         # Stay in VALIDATING; Stage 2 picks up next.
         return
-    track.status = TrackStatus.PENDING_ENRICHMENT
+    await advance_track_status(
+        session,
+        track_id,
+        allowed_from={TrackStatus.VALIDATING},
+        to=TrackStatus.PENDING_ENRICHMENT,
+    )
 
 
-# Stage 2 only advances from VALIDATING; if it's already past (e.g. another
-# cold-lane worker raced ahead) it's a no-op.
-def _apply_stage2_status_transition(track: Track, result: Stage2Result) -> None:
-    if track.status != TrackStatus.VALIDATING:
-        return
+async def _apply_stage2_status_transition(
+    session: AsyncSession, track_id: uuid.UUID, result: Stage2Result
+) -> None:
     if result.valid:
-        track.status = TrackStatus.PENDING_ENRICHMENT
+        await advance_track_status(
+            session,
+            track_id,
+            allowed_from={TrackStatus.VALIDATING},
+            to=TrackStatus.PENDING_ENRICHMENT,
+        )
     else:
-        track.status = TrackStatus.FAILED_REVIEW
+        await advance_track_status(
+            session,
+            track_id,
+            allowed_from={TrackStatus.VALIDATING},
+            to=TrackStatus.FAILED_REVIEW,
+        )
 
 
 # ============================================================================ #
