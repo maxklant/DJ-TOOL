@@ -242,10 +242,14 @@ class SearchWorker(BaseWorker[TrackNormalized]):
     async def _run_query(self, query: str) -> list[SlskdFile]:
         """One query: cache lookup first, then slskd with timeout enforcement.
 
-        Timeout: 30s per query. If slskd hangs past the deadline, we abandon
-        this query and return an empty list — the contract says "After
-        timeout, move to next query". The cache is NOT written on timeout
-        (we don't want to memoize a non-result from a hung daemon).
+        Timing: the inner slskd client has its own `timeout_s` for the poll
+        phase (passed through below). The OUTER wait_for adds a per-query
+        ceiling that absorbs slskd-client semaphore queueing on top of the
+        actual work. Set to 10× the inner timeout because under parallel-
+        events × parallel-queries the queue depth can reach ~90 with the
+        worker-wide concurrency cap; without enough headroom every queued
+        query times out before reaching slskd, leaving the track with no
+        candidates and FAILED_REVIEW. Cache is NOT written on timeout.
         """
         cached = await self._cache.get(query)
         if cached is not None:
@@ -255,7 +259,7 @@ class SearchWorker(BaseWorker[TrackNormalized]):
         try:
             files = await asyncio.wait_for(
                 self._slskd.search(query, timeout_s=self._per_query_timeout_s),
-                timeout=self._per_query_timeout_s,
+                timeout=self._per_query_timeout_s * 10,
             )
         except asyncio.TimeoutError:
             logger.warning("search_query_timeout", extra={"query": query})

@@ -81,7 +81,7 @@ class SlskdHttpClient:
         http_client: Optional[httpx.AsyncClient] = None,
         file_limit: int = 100,
         response_limit: int = 50,
-        max_concurrent_searches: int = 3,
+        max_concurrent_searches: int = 6,
         rate_limit_max_retries: int = 4,
         rate_limit_initial_backoff_s: float = 2.0,
     ) -> None:
