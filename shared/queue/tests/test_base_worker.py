@@ -89,20 +89,20 @@ async def test_three_failures_dead_letter(redis, clock):
     event = make_track_discovered()
     await publisher.publish(event)
 
-    # Failure 1 — schedules 1h retry.
+    # Failure 1 — schedules 5m retry.
     await worker.run_once()
     assert worker.fail_count == 1
     assert await redis.xlen("queue:track.discovered:dlq") == 0
 
-    # Advance past 1h backoff so the pending message is "due".
-    clock.advance(hours=1, minutes=1)
-    # Failure 2 — schedules 6h retry.
+    # Advance past 5m backoff so the pending message is "due".
+    clock.advance(minutes=6)
+    # Failure 2 — schedules 15m retry.
     await worker.run_once()
     assert worker.fail_count == 2
     assert await redis.xlen("queue:track.discovered:dlq") == 0
 
-    # Advance past 6h backoff.
-    clock.advance(hours=6, minutes=1)
+    # Advance past 15m backoff.
+    clock.advance(minutes=16)
     # Failure 3 — exhausts -> DLQ.
     await worker.run_once()
     assert worker.fail_count == MAX_ATTEMPTS
@@ -125,11 +125,11 @@ async def test_pending_skipped_when_backoff_not_elapsed(redis, clock):
 
     event = make_track_discovered()
     await publisher.publish(event)
-    await worker.run_once()  # fail #1, backoff=1h
+    await worker.run_once()  # fail #1, backoff=5m
     assert worker.fail_count == 1
 
     # Backoff not elapsed → pending message should NOT be re-processed.
-    clock.advance(minutes=15)
+    clock.advance(minutes=2)
     n = await worker.run_once()
     assert worker.fail_count == 1  # still
     assert n == 0

@@ -24,9 +24,9 @@ logger = logging.getLogger("shared.queue.retry")
 
 
 RETRY_BACKOFF: tuple[timedelta, ...] = (
+    timedelta(minutes=5),
+    timedelta(minutes=15),
     timedelta(hours=1),
-    timedelta(hours=6),
-    timedelta(hours=24),
 )
 MAX_ATTEMPTS = 3
 

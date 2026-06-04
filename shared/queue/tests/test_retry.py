@@ -7,17 +7,17 @@ from datetime import timedelta
 from shared.queue.retry import MAX_ATTEMPTS, RETRY_BACKOFF, RetryScheduler
 
 
-async def test_first_failure_schedules_one_hour_backoff(redis, clock):
+async def test_first_failure_schedules_five_min_backoff(redis, clock):
     scheduler = RetryScheduler(redis, now=clock)
     decision = await scheduler.schedule(
         event_type="track.discovered", event_id="e1", reason="boom"
     )
     assert decision.attempt == 1
     assert decision.exhausted is False
-    assert decision.next_attempt_at == clock() + timedelta(hours=1)
+    assert decision.next_attempt_at == clock() + timedelta(minutes=5)
 
 
-async def test_second_failure_uses_six_hour_backoff(redis, clock):
+async def test_second_failure_uses_fifteen_min_backoff(redis, clock):
     scheduler = RetryScheduler(redis, now=clock)
     await scheduler.schedule(event_type="t", event_id="e1", reason="boom")
     decision = await scheduler.schedule(
@@ -25,7 +25,7 @@ async def test_second_failure_uses_six_hour_backoff(redis, clock):
     )
     assert decision.attempt == 2
     assert decision.exhausted is False
-    assert decision.next_attempt_at == clock() + timedelta(hours=6)
+    assert decision.next_attempt_at == clock() + timedelta(minutes=15)
 
 
 async def test_third_failure_exhausts(redis, clock):
@@ -52,13 +52,13 @@ async def test_is_due_handles_clock_advance(redis, clock):
     scheduler = RetryScheduler(redis, now=clock)
     await scheduler.schedule(event_type="t", event_id="e1", reason="r1")
 
-    # Just after scheduling: not due (1h backoff still active).
+    # Just after scheduling: not due (5 min backoff still active).
     assert await scheduler.is_due("t", "e1") is False
 
-    clock.advance(minutes=30)
+    clock.advance(minutes=2)
     assert await scheduler.is_due("t", "e1") is False
 
-    clock.advance(minutes=31)  # +1h 1m total
+    clock.advance(minutes=4)  # +6m total — past the 5m backoff
     assert await scheduler.is_due("t", "e1") is True
 
 
@@ -68,10 +68,13 @@ async def test_no_record_means_due(redis, clock):
     assert await scheduler.is_due("t", "fresh") is True
 
 
-def test_backoff_constants_match_domain_rules():
+def test_backoff_constants_match_tuned_values():
+    # Tightened 2026-06 to make playlists drain in minutes-to-an-hour
+    # instead of overnight when slskd peer availability is sparse. The
+    # spec [1h, 6h, 24h] was for a more conservative production cadence.
     assert RETRY_BACKOFF == (
+        timedelta(minutes=5),
+        timedelta(minutes=15),
         timedelta(hours=1),
-        timedelta(hours=6),
-        timedelta(hours=24),
     )
     assert MAX_ATTEMPTS == 3
