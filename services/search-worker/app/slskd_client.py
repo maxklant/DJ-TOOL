@@ -81,6 +81,9 @@ class SlskdHttpClient:
         http_client: Optional[httpx.AsyncClient] = None,
         file_limit: int = 100,
         response_limit: int = 50,
+        max_concurrent_searches: int = 3,
+        rate_limit_max_retries: int = 4,
+        rate_limit_initial_backoff_s: float = 2.0,
     ) -> None:
         if not base_url:
             raise ValueError("slskd base_url is required")
@@ -93,32 +96,63 @@ class SlskdHttpClient:
             base_url=self._base_url,
             headers={"X-API-Key": self._api_key},
         )
+        # Cap concurrent slskd search POSTs. Refactor A's parallel-queries +
+        # refactor B's parallel-events meant the worker could fire ~90
+        # concurrent /searches POSTs, which slskd's rate limiter 429s.
+        # 3 is conservative; tune higher if slskd handles it.
+        self._search_sem = asyncio.Semaphore(max_concurrent_searches)
+        self._rate_limit_max_retries = rate_limit_max_retries
+        self._rate_limit_initial_backoff_s = rate_limit_initial_backoff_s
 
     async def aclose(self) -> None:
         if self._owns_client:
             await self._client.aclose()
 
     async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
-        search_id = await self._initiate_search(query)
-        try:
-            await self._wait_for_completion(search_id, timeout_s=timeout_s)
-            responses = await self._fetch_responses(search_id)
-            return list(_flatten_responses(responses))
-        finally:
-            await self._best_effort_delete(search_id)
+        # Cap concurrent slskd POSTs so we don't trip its rate limiter.
+        async with self._search_sem:
+            search_id = await self._initiate_search(query)
+            try:
+                await self._wait_for_completion(search_id, timeout_s=timeout_s)
+                responses = await self._fetch_responses(search_id)
+                return list(_flatten_responses(responses))
+            finally:
+                await self._best_effort_delete(search_id)
 
     # ------------------------------------------------------------------ HTTP
 
     async def _initiate_search(self, query: str) -> str:
+        """POST a new search. On HTTP 429 (rate-limited) retry with
+        exponential backoff. Any other non-2xx raises via raise_for_status."""
         payload = {
             "searchText": query,
             "fileLimit": self._file_limit,
             "responseLimit": self._response_limit,
         }
-        resp = await self._client.post("/api/v0/searches", json=payload)
-        resp.raise_for_status()
-        body = resp.json()
-        return str(body["id"])
+        backoff = self._rate_limit_initial_backoff_s
+        for attempt in range(self._rate_limit_max_retries):
+            resp = await self._client.post("/api/v0/searches", json=payload)
+            if resp.status_code == 429:
+                logger.warning(
+                    "slskd_search_rate_limited",
+                    extra={
+                        "query": query,
+                        "attempt": attempt + 1,
+                        "backoff_s": backoff,
+                    },
+                )
+                await asyncio.sleep(backoff)
+                backoff *= 2
+                continue
+            resp.raise_for_status()
+            body = resp.json()
+            return str(body["id"])
+        # Out of retries — surface the last 429 so the caller logs and skips.
+        raise httpx.HTTPStatusError(
+            f"slskd rate-limited /searches after {self._rate_limit_max_retries} attempts",
+            request=resp.request,
+            response=resp,
+        )
 
     async def _wait_for_completion(self, search_id: str, *, timeout_s: float) -> None:
         """Poll until the search reports a terminal state, or the timeout fires.

@@ -244,6 +244,80 @@ async def test_search_sets_api_key_header():
     assert all(h == "test-key" for h in captured)
 
 
+async def test_search_retries_on_429_then_succeeds():
+    """slskd's rate limiter sometimes 429s on /searches POST. The client
+    backs off and retries; if a later attempt succeeds, the search proceeds
+    normally."""
+    search_id = "rrrr1111-2222-3333-4444-555555555555"
+    post_attempts: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/api/v0/searches":
+            post_attempts.append(1)
+            # First two attempts 429, third succeeds.
+            if len(post_attempts) < 3:
+                return httpx.Response(429, text="rate limited")
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(200, json=[])
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    transport = _make_transport(handler)
+    http_client = httpx.AsyncClient(
+        base_url="http://slskd.test",
+        headers={"X-API-Key": "test-key"},
+        transport=transport,
+    )
+    client = SlskdHttpClient(
+        base_url="http://slskd.test",
+        api_key="test-key",
+        http_client=http_client,
+        rate_limit_initial_backoff_s=0.01,  # collapse the wait so the test is fast
+    )
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    assert results == []
+    assert len(post_attempts) == 3
+
+
+async def test_search_gives_up_after_max_429_retries():
+    """If slskd keeps 429ing past `rate_limit_max_retries`, the client
+    raises so the caller (search-worker) can log + skip that query."""
+    post_attempts: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/api/v0/searches":
+            post_attempts.append(1)
+            return httpx.Response(429, text="rate limited")
+        return httpx.Response(404)
+
+    transport = _make_transport(handler)
+    http_client = httpx.AsyncClient(
+        base_url="http://slskd.test",
+        headers={"X-API-Key": "test-key"},
+        transport=transport,
+    )
+    client = SlskdHttpClient(
+        base_url="http://slskd.test",
+        api_key="test-key",
+        http_client=http_client,
+        rate_limit_initial_backoff_s=0.01,
+        rate_limit_max_retries=3,
+    )
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    assert len(post_attempts) == 3  # tried exactly N times
+
+
 async def test_search_delete_failure_is_swallowed():
     """If the cleanup DELETE fails, the search call still returns the
     fetched results — cleanup is best-effort."""
