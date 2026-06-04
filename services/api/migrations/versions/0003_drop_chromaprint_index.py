@@ -29,7 +29,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.drop_index("idx_fingerprints_chromaprint", table_name="fingerprints")
+    # IF EXISTS — we already dropped this manually on the live box before
+    # the migration was committed, so the alembic-side drop must be safe to
+    # run against a database that doesn't have the index anymore.
+    op.execute("DROP INDEX IF EXISTS idx_fingerprints_chromaprint")
 
 
 def downgrade() -> None:
