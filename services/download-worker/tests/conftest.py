@@ -105,12 +105,24 @@ class StubSlskdTransferClient:
     Drops a fixture file at `dest_dir / filename_basename` and returns the
     path. Records every call for assertion. By default the file content is
     a deterministic short byte string so hash assertions are stable.
+
+    `logged_in` defaults to True so existing tests behave as before; set it
+    to False to exercise the SlskdNotConnected guard path.
+    `cleanup_count` is what cleanup_terminal_transfers returns (default 0).
     """
 
     base_dir: Path
     payload: bytes = b"FAKE-FLAC-CONTENT-FOR-TESTS-0123456789"
     fail_with: Optional[Exception] = None
     calls: list[dict] = field(default_factory=list)
+    logged_in: bool = True
+    cleanup_count: int = 0
+
+    async def is_server_logged_in(self) -> bool:
+        return self.logged_in
+
+    async def cleanup_terminal_transfers(self) -> int:
+        return self.cleanup_count
 
     async def download(
         self,

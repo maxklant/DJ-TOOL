@@ -8,6 +8,7 @@ from pathlib import Path
 
 from redis.asyncio import Redis
 
+from app.config import MANIFEST_REFRESH_INTERVAL_S
 from app.worker import ExportPathNotConfigured, ExportWorker
 from db.session import get_sessionmaker
 from shared.config import get_settings
@@ -29,6 +30,7 @@ async def main() -> None:
         redis,
         export_root=Path(settings.export_path),
         sessionmaker=sessionmaker,
+        manifest_refresh_interval_s=MANIFEST_REFRESH_INTERVAL_S,
     )
 
     loop = asyncio.get_running_loop()
@@ -45,9 +47,10 @@ async def main() -> None:
             pass
 
     runner = asyncio.create_task(worker.run())
+    refresher = asyncio.create_task(worker.run_periodic_refresh())
     await stop_event.wait()
     await worker.stop()
-    await runner
+    await asyncio.gather(runner, refresher)
     await redis.aclose()
 
 

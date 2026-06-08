@@ -43,10 +43,14 @@ from app.config import (
     FINGERPRINT_POLL_INTERVAL_S,
     FINGERPRINT_POLL_TIMEOUT_S,
 )
-from app.layout import build_export_path
+from app.layout import build_export_path, build_playlist_folder
 from app.tag_writer import embed_export_tags
 from db.enums import TrackStatus
-from db.models import Download, Fingerprint, Track
+from db.models import Download, Fingerprint, Playlist, Track
+from shared.library.manifest import (
+    compute_playlist_missing,
+    write_missing_manifest,
+)
 from shared.queue.events import (
     BaseEvent,
     LibraryExported,
@@ -96,6 +100,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         copy_files: bool = EXPORT_BY_COPY,
         poll_timeout_s: float = FINGERPRINT_POLL_TIMEOUT_S,
         poll_interval_s: float = FINGERPRINT_POLL_INTERVAL_S,
+        manifest_refresh_interval_s: Optional[float] = None,
         **kwargs,
     ) -> None:
         super().__init__(redis, now=now, **kwargs)
@@ -104,6 +109,9 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         self._copy_files = copy_files
         self._poll_timeout_s = poll_timeout_s
         self._poll_interval_s = poll_interval_s
+        # `None` disables the periodic refresher — handy in tests and during
+        # development. Production sets ~60 s via env-driven config.
+        self._manifest_refresh_interval_s = manifest_refresh_interval_s
 
     async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
         await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
@@ -112,7 +120,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         await self._phase(event.track_id, "export.received")
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
 
-        # --- lookup: track + download ---------------------------------------
+        # --- lookup: track + download + playlist ----------------------------
         async with sessionmaker() as session:
             track = await session.get(Track, event.track_id)
             if track is None:
@@ -131,9 +139,19 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
                 raise LookupError(
                     f"no non-archived download for track {track.id}"
                 )
+            playlist = await session.get(Playlist, track.playlist_id)
+            if playlist is None:
+                # Schema guarantees a non-null FK, but a parallel DELETE
+                # CASCADE during this handler would race — surface clearly.
+                raise LookupError(
+                    f"playlist {track.playlist_id} not found for track "
+                    f"{track.id}"
+                )
 
             artist = track.artist
             title = track.title
+            playlist_id = playlist.id
+            playlist_name = playlist.name
             source_path = Path(download.file_path)
             current_status = track.status
 
@@ -148,8 +166,12 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
                 f"within {self._poll_timeout_s}s"
             )
         if fingerprint.duplicate_of_track_id is not None:
-            # We're a loser; ack-and-skip.
+            # We're a loser; ack-and-skip — but still refresh the playlist's
+            # MISSING.txt so the user sees the archived alternate.
             await self._phase(event.track_id, "export.skipped_duplicate")
+            await self._refresh_playlist_manifest(
+                sessionmaker, playlist_id=playlist_id, playlist_name=playlist_name
+            )
             logger.info(
                 "export_skipped_duplicate",
                 extra={
@@ -162,6 +184,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
 
         export_path = build_export_path(
             export_root=self._export_root,
+            playlist_name=playlist_name,
             artist=artist,
             title=title,
             source_ext=source_path.suffix,
@@ -216,6 +239,14 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
                 )
                 await session.commit()
 
+        # --- refresh playlist manifest --------------------------------------
+        # Always rewrite MISSING.txt after a successful export so the file
+        # reflects the latest playlist state. Cheap (one SELECT + one file
+        # write) and self-contained — no cross-chain reach.
+        await self._refresh_playlist_manifest(
+            sessionmaker, playlist_id=playlist_id, playlist_name=playlist_name
+        )
+
         # --- emit -----------------------------------------------------------
         out = LibraryExported(
             event_id=derive_event_id(event.event_id),
@@ -240,6 +271,92 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         )
 
     # ------------------------------------------------------------------ helpers
+
+    async def _refresh_playlist_manifest(
+        self,
+        sessionmaker,
+        *,
+        playlist_id: uuid.UUID,
+        playlist_name: str,
+    ) -> None:
+        """Recompute the playlist's missing-tracks list and rewrite
+        MISSING.txt. Best-effort: a write failure is logged but doesn't fail
+        the export — the file is regenerated on the next handle anyway."""
+        try:
+            async with sessionmaker() as session:
+                missing = await compute_playlist_missing(session, playlist_id)
+            folder = build_playlist_folder(self._export_root, playlist_name)
+            await asyncio.to_thread(
+                write_missing_manifest,
+                folder,
+                playlist_name,
+                missing,
+                now=self._now,
+            )
+        except Exception:
+            logger.exception(
+                "manifest_refresh_failed",
+                extra={
+                    "playlist_id": str(playlist_id),
+                    "playlist": playlist_name,
+                },
+            )
+
+    async def refresh_all_playlist_manifests(self) -> int:
+        """Recompute MISSING.txt for every playlist. Called by the periodic
+        loop and exposed publicly for ad-hoc CLI/API triggers.
+
+        Returns the number of playlists processed. Per-playlist failures are
+        swallowed by `_refresh_playlist_manifest`, so a single bad row never
+        blocks the rest of the batch.
+        """
+        sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
+        async with sessionmaker() as session:
+            playlists = (
+                await session.execute(select(Playlist))
+            ).scalars().all()
+            snapshot = [(p.id, p.name) for p in playlists]
+        for pid, pname in snapshot:
+            await self._refresh_playlist_manifest(
+                sessionmaker, playlist_id=pid, playlist_name=pname
+            )
+        return len(snapshot)
+
+    async def run_periodic_refresh(self) -> None:
+        """Sleep-loop that re-runs `refresh_all_playlist_manifests` every
+        `manifest_refresh_interval_s` seconds. No-ops if the interval is
+        None. Exits as soon as `self._stopping` is set, so the main entrypoint
+        can shut both loops down with a single `worker.stop()`."""
+        interval = self._manifest_refresh_interval_s
+        if interval is None or interval <= 0:
+            return
+        logger.info(
+            "periodic_refresh_started",
+            extra={"interval_s": interval},
+        )
+        try:
+            while not self._stopping.is_set():
+                try:
+                    count = await self.refresh_all_playlist_manifests()
+                    logger.info(
+                        "periodic_refresh_tick",
+                        extra={"playlists_refreshed": count},
+                    )
+                except Exception:
+                    # `_refresh_playlist_manifest` already swallows per-row
+                    # failures; this catches the unlikely top-level
+                    # (SELECT failed, sessionmaker resolution exploded, etc.).
+                    logger.exception("periodic_refresh_tick_failed")
+                # Interruptible sleep — when stop() fires the wait short-
+                # circuits and we exit the loop on the next condition check.
+                try:
+                    await asyncio.wait_for(
+                        self._stopping.wait(), timeout=interval
+                    )
+                except asyncio.TimeoutError:
+                    pass
+        finally:
+            logger.info("periodic_refresh_stopped")
 
     async def _await_fingerprint(
         self,

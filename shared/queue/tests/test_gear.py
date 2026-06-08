@@ -65,10 +65,12 @@ async def test_normal_allows_two_hot_one_cold(redis):
     assert await lever.try_acquire("cold") is False  # cap 1
 
 
-async def test_turbo_allows_four_per_lane(redis):
+async def test_turbo_allows_six_per_lane(redis):
+    """Turbo gear cap bumped 2026-06-07 from 4 → 6 to relieve the local
+    throughput floor with rev-2 search expansion + #2 fallback live."""
     lever = GearLever(redis)
     await lever.set_gear("turbo")
-    for _ in range(4):
+    for _ in range(6):
         assert await lever.try_acquire("hot") is True
     assert await lever.try_acquire("hot") is False
 

@@ -44,9 +44,11 @@ export function WaveformPlayer({ trackId, autoplay = true }: Props) {
         }
         const data = (await resp.json()) as PeaksFile;
         if (cancelled) return;
+        // wavesurfer.js expects peaks as `peaks[channel][sample]`; our
+        // metadata-worker writes mono so wrap in a single-channel outer.
         await ws.load(
           api.audioUrl(trackId),
-          data.peaks,
+          [data.peaks],
           data.peaks.length / data.sample_rate,
         );
         if (cancelled) return;

@@ -298,7 +298,8 @@ def test_winner_below_s_min_routes_to_reject_even_with_big_gap():
     on big gap."""
     candidates = [
         # 50 (Edit) + 0 (no quality table match — aac) = 50 < S_MIN
-        _cand("edit_aac", filename="Artist - Title (Intro Edit).m4a", codec="aac", bitrate=256),
+        # Note: bitrate 320 not 256 — 256 is in REJECTED_BITRATES post-2026-06-07.
+        _cand("edit_aac", filename="Artist - Title (Intro Edit).m4a", codec="aac", bitrate=320),
     ]
     result = rank_candidates(
         candidates,

@@ -36,19 +36,22 @@ MIX_PRIORITY_POINTS: Final[dict[MixType, int]] = {
 # --- Quality table (DOMAIN_RULES.md > Quality priority) -----------------------
 #
 # Keyed by lowercase codec + bitrate (kbps) pair. FLAC has no bitrate concept
-# in the lookup; MP3 lookups round DOWN to the nearest tier (anything <256 is
-# rejected outright via `REJECTED_BITRATES`).
+# in the lookup; MP3 lookups require >= 320 kbps (anything below is rejected
+# outright via `REJECTED_BITRATES`). Floor raised 2026-06-07 from 256 → 320:
+# the user (DJ context) wants strict quality, and 256 has audible compression
+# artefacts on a full PA. In practice the search-/scoring-worker had always
+# preferred 320 over 256 anyway, so the change rules out an edge case that
+# never won — but locks it down for future obscure tracks.
 QUALITY_POINTS: Final[dict[tuple[str, int | None], int]] = {
     ("flac", None): 50,
     ("mp3",  320):  30,
-    ("mp3",  256):  10,
 }
 
 
 # Bitrates that are auto-rejected at the scoring stage. DOMAIN_RULES.md:
-# "128 kbps, 192 kbps" rejected outright. We also reject anything below 256
-# kbps that *isn't* FLAC, since 256 is our last acceptable MP3 tier.
-REJECTED_BITRATES: Final[frozenset[int]] = frozenset({128, 160, 192, 224})
+# "128 kbps, 192 kbps" rejected outright. We also reject anything below 320
+# kbps that isn't FLAC. The 256 tier was dropped 2026-06-07 (DJ-grade only).
+REJECTED_BITRATES: Final[frozenset[int]] = frozenset({128, 160, 192, 224, 256})
 
 
 # --- Uploader trust cap -------------------------------------------------------

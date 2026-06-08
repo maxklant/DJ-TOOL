@@ -2,6 +2,13 @@
 # Redis-streams consumer (BaseWorker); they all need redis + postgres + the
 # same .env. Per-worker volume mounts (downloads/library/archive/export) are
 # added on the individual services that touch audio files.
+#
+# `restart: unless-stopped` + the BaseWorker heartbeat healthcheck pattern
+# (see shared/worker/healthcheck.py): each worker writes a TTL'd heartbeat
+# key to Redis every tick. Docker checks the key every 30s; missing key for
+# >90s = unhealthy = container restart. This caught the 2026-06-07 silent
+# search-worker bug where a rebuild left the worker running but processing
+# zero events.
 x-worker-base: &worker-base
   restart: unless-stopped
   env_file:
@@ -122,6 +129,12 @@ services:
       context: .
       dockerfile: services/normalization-worker/Dockerfile
     container_name: dj-normalization-worker
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "normalization-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   search-worker:
     <<: *worker-base
@@ -136,6 +149,12 @@ services:
         condition: service_healthy
       slskd:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "search-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   scoring-worker:
     <<: *worker-base
@@ -143,6 +162,12 @@ services:
       context: .
       dockerfile: services/scoring-worker/Dockerfile
     container_name: dj-scoring-worker
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "scoring-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   # Drains queue:review.requested → review_queue rows so the Tinder UI's
   # review bucket has tracks to swipe through. Without this, scoring-worker's
@@ -153,13 +178,25 @@ services:
       context: .
       dockerfile: services/review-seeder/Dockerfile
     container_name: dj-review-seeder
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "review-seeder"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
+  # Scaled horizontally: 2 replicas share the same Redis consumer group
+  # (BaseWorker reads/acks via XREADGROUP, so events are split across the
+  # replicas without coordination). container_name is omitted because
+  # Docker can't assign one name to multiple containers; `docker compose
+  # up --scale download-worker=N` adjusts the count at runtime.
   download-worker:
     <<: *worker-base
     build:
       context: .
       dockerfile: services/download-worker/Dockerfile
-    container_name: dj-download-worker
+    deploy:
+      replicas: 2
     depends_on:
       redis:
         condition: service_healthy
@@ -169,6 +206,12 @@ services:
         condition: service_started
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "download-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   validation-worker-stage1:
     <<: *worker-base
@@ -180,6 +223,12 @@ services:
       VALIDATION_STAGE: "1"
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "validation-worker-stage1"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   validation-worker-stage2:
     <<: *worker-base
@@ -191,6 +240,12 @@ services:
       VALIDATION_STAGE: "2"
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "validation-worker-stage2"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   metadata-worker:
     <<: *worker-base
@@ -201,6 +256,12 @@ services:
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
       - ${MUSIC_LIBRARY_HOST}:/library
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "metadata-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   fingerprint-worker:
     <<: *worker-base
@@ -211,6 +272,12 @@ services:
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
       - ${ARCHIVE_HOST}:/archive
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "fingerprint-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
   export-worker:
     <<: *worker-base
@@ -221,6 +288,12 @@ services:
     volumes:
       - ${DOWNLOADS_HOST}:/downloads
       - ${EXPORT_HOST}:/export
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "export-worker"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
 
 volumes:
   redis-data:

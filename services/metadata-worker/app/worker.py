@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, ClassVar, Optional
 
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.bpm import BpmDetector
@@ -240,13 +240,28 @@ class MetadataWorker(BaseWorker[ValidationCompleted]):
             )
             replay = False
 
-        # --- status transition ----------------------------------------------
+        # --- status transition + DB persist of bpm/key ---------------------
+        # rev 3 (2026-06-07): also persist bpm + camelot_key onto the tracks
+        # row so the UI / Rekordbox-export layer can read them without
+        # re-reading ID3 tags from disk. Librosa values overwrite whatever
+        # Spotify wrote at ingest (librosa is more accurate, esp. for EDM
+        # half-time / double-time mistakes).
         async with sessionmaker() as session:
             await advance_track_status(
                 session,
                 event.track_id,
                 allowed_from={TrackStatus.PENDING_ENRICHMENT},
                 to=TrackStatus.ENRICHING,
+            )
+            db_camelot = (
+                camelot_key
+                if camelot_key and camelot_key != "unknown"
+                else None
+            )
+            await session.execute(
+                update(Track)
+                .where(Track.id == event.track_id)
+                .values(bpm=bpm, camelot_key=db_camelot)
             )
             await session.commit()
 

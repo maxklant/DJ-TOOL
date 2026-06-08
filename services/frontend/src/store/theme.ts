@@ -7,10 +7,10 @@ type Mode = "light" | "dark" | "system";
 const STORAGE_KEY = "dj-tool:theme";
 
 function readPersisted(): Mode {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "dark";
   const raw = window.localStorage.getItem(STORAGE_KEY);
   if (raw === "light" || raw === "dark" || raw === "system") return raw;
-  return "system";
+  return "dark";
 }
 
 function prefersDark(): boolean {

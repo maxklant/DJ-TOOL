@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 
 html,
@@ -12,10 +12,69 @@ body,
   height: 100%;
 }
 
+html {
+  background: #0a0b0e;
+  color: #e2e6ef;
+}
+
 body {
   font-feature-settings:
     "cv02",
     "cv03",
     "cv04",
-    "cv11";
+    "cv11",
+    "ss01";
+  /* Use Inter for chrome, JetBrains Mono for data. */
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+/* Custom scrollbars — subtle and dark, only visible on hover */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Reusable utility classes */
+@layer components {
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .panel {
+    @apply bg-surface-panel border border-surface-border;
+  }
+  .card {
+    @apply bg-surface-card border border-surface-border shadow-card;
+  }
+  .well {
+    @apply bg-surface-input border border-surface-border shadow-well;
+  }
+  .text-data {
+    @apply font-mono text-xs uppercase tracking-wider text-neutral-400;
+  }
+  .text-label {
+    @apply text-2xs font-semibold uppercase tracking-[0.18em] text-neutral-500;
+  }
+  .hover-row {
+    @apply transition-colors hover:bg-surface-hover;
+  }
 }

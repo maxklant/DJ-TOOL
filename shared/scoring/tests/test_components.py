@@ -52,10 +52,10 @@ def test_mix_priority_points_matches_domain_rules(mix_type: MixType, expected: i
         ("FLAC", None, 50),  # case-insensitive
         ("mp3", 320, 30),
         ("mp3", 400, 30),  # MP3 at or above 320 = 30
-        ("mp3", 256, 10),
-        ("mp3", 192, 0),  # below 256 = 0 (also pre-score rejected)
+        ("mp3", 256, 0),   # 2026-06-07: 256 no longer scored (DJ-grade floor)
+        ("mp3", 192, 0),   # below 320 = 0 (also pre-score rejected)
         ("mp3", None, 0),  # bitrate-less mp3 = 0
-        ("aac", 256, 0),  # not in table
+        ("aac", 256, 0),   # not in table
         ("wav", None, 0),
         (None, None, 0),
         (None, 320, 0),  # codec missing → 0
@@ -74,7 +74,7 @@ def test_quality_points_table(codec, bitrate, expected) -> None:
         ("mp3", 160, True),
         ("mp3", 192, True),
         ("mp3", 224, True),
-        ("mp3", 256, False),
+        ("mp3", 256, True),   # 2026-06-07: DJ-grade floor is 320
         ("mp3", 320, False),
         ("flac", 128, False),  # FLAC never rejected on bitrate
         ("flac", None, False),

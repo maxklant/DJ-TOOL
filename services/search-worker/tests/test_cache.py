@@ -15,7 +15,13 @@ import json
 
 import pytest
 
-from app.cache import SEARCH_CACHE_TTL_S, SearchCache, cache_key, query_hash
+from app.cache import (
+    SEARCH_CACHE_EMPTY_TTL_S,
+    SEARCH_CACHE_TTL_S,
+    SearchCache,
+    cache_key,
+    query_hash,
+)
 from app.slskd_client import SlskdFile
 from tests.conftest import make_slskd_file
 
@@ -88,6 +94,27 @@ async def test_set_applies_ttl(redis):
     # and > 0 — i.e., a TTL was set, not "no expiry".
     ttl_s = await redis.ttl(cache_key("Q"))
     assert 0 < ttl_s <= SEARCH_CACHE_TTL_S
+
+
+async def test_empty_result_uses_short_ttl(redis):
+    """Cache TTL is adaptive: an empty-results write gets the short
+    `empty_ttl_seconds` so a failed search can retry on the next run
+    without a manual cache flush."""
+    cache = SearchCache(redis)
+    await cache.set("empty Q", [])
+    ttl_s = await redis.ttl(cache_key("empty Q"))
+    assert 0 < ttl_s <= SEARCH_CACHE_EMPTY_TTL_S
+    # And it must be clearly shorter than the full TTL.
+    assert ttl_s < SEARCH_CACHE_TTL_S
+
+
+async def test_non_empty_result_uses_long_ttl(redis):
+    """Non-empty results keep the full 24h TTL — they're worth caching long."""
+    cache = SearchCache(redis)
+    await cache.set("good Q", [make_slskd_file()])
+    ttl_s = await redis.ttl(cache_key("good Q"))
+    # Within a few seconds of the full TTL.
+    assert SEARCH_CACHE_TTL_S - 5 < ttl_s <= SEARCH_CACHE_TTL_S
 
 
 async def test_empty_results_cache_returns_empty_list_not_none(redis):

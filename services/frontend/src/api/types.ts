@@ -24,6 +24,29 @@ export type Gear = "quiet" | "normal" | "turbo";
 
 export const GEAR_VALUES: readonly Gear[] = ["quiet", "normal", "turbo"] as const;
 
+export interface PlaylistBucketCounts {
+  pending: number;
+  in_progress: number;
+  review: number;
+  failed: number;
+  done: number;
+  total: number;
+}
+
+export interface PlaylistSummary {
+  id: string;
+  spotify_id: string;
+  name: string;
+  imported_at: string;
+  updated_at: string;
+  counts: PlaylistBucketCounts;
+}
+
+export interface PlaylistList {
+  total: number;
+  items: PlaylistSummary[];
+}
+
 export interface TrackSummary {
   id: string;
   artist: string;
@@ -33,6 +56,58 @@ export interface TrackSummary {
   created_at: string;
   bucket: Bucket;
   review_reason: string | null;
+  bpm: number | null;
+  camelot_key: string | null;
+  playlist_id: string | null;
+}
+
+export interface CandidateDetail {
+  id: string;
+  uploader: string;
+  filename: string;
+  codec: string | null;
+  bitrate: number | null;
+  size: number | null;
+  score: number;
+  confidence: number;
+  source: string;
+}
+
+export interface DownloadDetail {
+  id: string;
+  candidate_id: string;
+  file_path: string;
+  hash_sha256: string | null;
+  filesize: number | null;
+  status: string | null;
+  downloaded_at: string | null;
+  file_exists: boolean;
+  file_size_on_disk: number | null;
+}
+
+export interface RetryLogDetail {
+  id: string;
+  stage: string;
+  attempt: number;
+  reason: string;
+  failed_at: string;
+  next_attempt_at: string | null;
+}
+
+export interface TrackPhaseInline {
+  phase: string | null;
+  updated_at: string | null;
+  worker: string | null;
+}
+
+export interface TrackDetail extends TrackSummary {
+  playlist_name: string | null;
+  spotify_uri: string;
+  isrc: string | null;
+  candidates: CandidateDetail[];
+  downloads: DownloadDetail[];
+  retry_log: RetryLogDetail[];
+  phase: TrackPhaseInline;
 }
 
 export interface TrackList {
@@ -95,7 +170,16 @@ export interface ReviewActionResult {
   track_status: string;
 }
 
-export type View = "dashboard" | "review";
+export type View =
+  | "home"
+  | "library"
+  | "playlist"
+  | "review"
+  | "review-detail"
+  | "track-detail"
+  | "settings"
+  | "logs"
+  | "stats";
 
 // Ingest — POST /ingest/spotify.
 
@@ -111,4 +195,68 @@ export interface SpotifyIngestResponse {
   new_track_count: number;
   snapshot_changed: boolean;
   emitted_events: number;
+}
+
+export interface RetryResult {
+  track_id: string;
+  previous_status: string;
+  event_id: string;
+}
+
+export interface WorkerHealth {
+  name: string;
+  alive: boolean;
+  last_seen_seconds_ago: number | null;
+}
+
+export interface StatusCount {
+  status: string;
+  count: number;
+}
+
+export interface ThroughputBucket {
+  hour_ago: number;
+  exported: number;
+}
+
+export interface StatsResult {
+  workers: WorkerHealth[];
+  status_counts: StatusCount[];
+  exports_last_24h: number;
+  exports_per_hour: ThroughputBucket[];
+}
+
+export interface DiskAuditDiscrepancy {
+  track_id: string;
+  artist: string;
+  title: string;
+  status: string;
+  file_path: string | null;
+  kind: "missing_on_disk" | "no_download_for_exported" | "orphan_db_row";
+}
+
+export interface DiskAuditResult {
+  exported_tracks: number;
+  exported_with_download: number;
+  files_on_disk: number;
+  discrepancies: DiskAuditDiscrepancy[];
+  library_disk_free_bytes: number | null;
+  library_disk_total_bytes: number | null;
+}
+
+export interface ConfigValue {
+  key: string;
+  label: string;
+  description: string;
+  unit: string;
+  kind: "int" | "float";
+  default: number;
+  min_value: number;
+  max_value: number;
+  value: number;
+  is_overridden: boolean;
+}
+
+export interface ConfigList {
+  items: ConfigValue[];
 }

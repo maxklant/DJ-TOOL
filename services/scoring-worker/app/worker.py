@@ -55,6 +55,7 @@ from shared.scoring import (
     rank_candidates,
 )
 from shared.config import get_settings
+from shared.config import runtime as runtime_config
 from shared.worker.base import BaseWorker
 
 logger = logging.getLogger("scoring-worker")
@@ -121,11 +122,21 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
                 for c in candidate_rows
             ]
 
+            # Read live thresholds from runtime config (Redis hash) so that
+            # operator edits via the Settings UI take effect on the next
+            # event without restarting the worker.
+            g_auto = await runtime_config.get(self.redis, "G_AUTO")
+            s_min = await runtime_config.get(self.redis, "S_MIN")
+            s_reject = await runtime_config.get(self.redis, "S_REJECT")
+
             result = rank_candidates(
                 inputs,
                 track_title=track.title,
                 requested_mix_type=requested_mix_type,
                 trust_lookup=trust_map.get,
+                g_auto=int(g_auto),
+                s_min=int(s_min),
+                s_reject=int(s_reject),
             )
 
             await self._persist_scores(

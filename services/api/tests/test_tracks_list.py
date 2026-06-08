@@ -32,6 +32,10 @@ class _FakeResult:
     def scalar_one_or_none(self):
         return self._rows[0] if self._rows else None
 
+    def scalar_one(self):
+        # Used by the route's total-count query. The stub puts an int here.
+        return self._rows[0] if self._rows else 0
+
     def all(self):
         return list(self._rows)
 
@@ -50,6 +54,14 @@ class _FakeSession:
 
     async def execute(self, stmt):
         compiled = str(stmt).lower()
+        # Count-query path — the route runs `SELECT count(*) FROM ... WHERE`
+        # separately to compute the bucket total. Return a one-element row
+        # whose `scalar_one()` is the int.
+        if "count(" in compiled:
+            if "review_queue" in compiled:
+                return _FakeResult([len(self.review_rows)])
+            total = sum(len(v) for v in self.by_status.values())
+            return _FakeResult([total])
         if "review_queue" in compiled:
             return _FakeResult(self.review_rows)
         if "tracks.id =" in compiled or "tracks.id=" in compiled:
@@ -80,6 +92,9 @@ def _make_track(**kwargs):
         status=kwargs.get("status", TrackStatus.DISCOVERED),
         duration_ms=kwargs.get("duration_ms", 200_000),
         created_at=kwargs.get("created_at", datetime.now(timezone.utc)),
+        bpm=kwargs.get("bpm"),
+        camelot_key=kwargs.get("camelot_key"),
+        playlist_id=kwargs.get("playlist_id"),
     )
 
 

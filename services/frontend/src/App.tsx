@@ -1,10 +1,16 @@
-import { Dashboard } from "@/components/Dashboard";
-import { HelpOverlay } from "@/components/HelpOverlay";
-import { Sidebar } from "@/components/Sidebar";
-import { TopBar } from "@/components/TopBar";
+import { AppShell } from "@/layout/AppShell";
 import { useGlobalShortcuts, useShortcut } from "@/hooks/useShortcuts";
 import { useDashboardWebSocket } from "@/hooks/useWebSocket";
-import { ReviewPage } from "@/review/ReviewPage";
+import { HelpOverlay } from "@/components/HelpOverlay";
+import { Home } from "@/pages/Home";
+import { Library } from "@/pages/Library";
+import { Logs } from "@/pages/Logs";
+import { Playlist } from "@/pages/Playlist";
+import { Review } from "@/pages/Review";
+import { ReviewDetail } from "@/pages/ReviewDetail";
+import { Settings } from "@/pages/Settings";
+import { Stats } from "@/pages/Stats";
+import { TrackDetail } from "@/pages/TrackDetail";
 import { useShortcutStore } from "@/store/shortcuts";
 import { useUiStore } from "@/store/ui";
 
@@ -16,12 +22,11 @@ export default function App() {
   const setView = useUiStore((s) => s.setView);
   const setActiveBucket = useUiStore((s) => s.setActiveBucket);
   const toggleHelp = useShortcutStore((s) => s.toggleHelp);
+  const toggleLogDrawer = useUiStore((s) => s.toggleLogDrawer);
 
-  useShortcut({
-    key: "?",
-    label: "Show keyboard shortcuts",
-    handler: toggleHelp,
-  });
+  useShortcut({ key: "?", label: "Show keyboard shortcuts", handler: toggleHelp });
+  useShortcut({ key: "h", label: "Go home", handler: () => setView("home") });
+  useShortcut({ key: "l", label: "Open library", handler: () => setView("library") });
   useShortcut({
     key: "r",
     label: "Jump to review queue",
@@ -30,20 +35,23 @@ export default function App() {
       setActiveBucket("review");
     },
   });
-  useShortcut({
-    key: "Escape",
-    label: "Back to dashboard from review",
-    handler: () => setView("dashboard"),
-  });
+  useShortcut({ key: "s", label: "Settings", handler: () => setView("settings") });
+  useShortcut({ key: "g", label: "Logs", handler: () => setView("logs") });
+  useShortcut({ key: "`", label: "Toggle log drawer", handler: toggleLogDrawer });
+  useShortcut({ key: "Escape", label: "Back to home", handler: () => setView("home") });
 
   return (
-    <div className="flex h-full flex-col">
-      <TopBar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
-        {view === "review" ? <ReviewPage /> : <Dashboard />}
-      </div>
+    <AppShell>
+      {view === "home" && <Home />}
+      {view === "library" && <Library />}
+      {view === "playlist" && <Playlist />}
+      {view === "review" && <Review />}
+      {view === "review-detail" && <ReviewDetail />}
+      {view === "track-detail" && <TrackDetail />}
+      {view === "settings" && <Settings />}
+      {view === "logs" && <Logs />}
+      {view === "stats" && <Stats />}
       <HelpOverlay />
-    </div>
+    </AppShell>
   );
 }

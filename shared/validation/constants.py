@@ -47,9 +47,21 @@ LIBRARY_BUDGET_HARD_STOP_RATIO: Final[float] = 0.95
 # --- Duration tolerance (WORKER_CONTRACTS.md > validation-worker Stage 1) -----
 #
 # Stage 1 compares the file's actual duration against Spotify's `duration_ms`.
-# Within ±5% the file is accepted as the right track; outside that band the
-# file is flagged with reason="duration_mismatch" and treated as invalid.
+# Asymmetric tolerance, resolved 2026-06-07 after empirical evidence that
+# Extended Mixes (the V1 priority target — 5-7 minute DJ versions) were
+# being rejected at 100% rate by the symmetric ±5% rule. Spotify reports
+# the radio/album duration even when the track has a longer mix variant.
+#
+#   file SHORTER than expected  → ±5% — short clearly wrong track
+#   file LONGER  than expected  → up to N× expected
+#                                  (Extended Mix scenario, intentional)
+#
+# Concrete: Spotify reports 2:30, file is 6:00 → previously rejected, now
+# accepted because the EDM Extended Mix convention guarantees this pattern.
+# A file shorter than Spotify's duration is virtually always a wrong/clipped
+# upload, so the tight ±5% still applies in that direction.
 DURATION_TOLERANCE_RATIO: Final[float] = 0.05
+DURATION_LONGER_MAX_RATIO: Final[float] = 3.0
 
 
 # --- Quick-scan window (WORKER_CONTRACTS.md > validation-worker Stage 1) ------
@@ -98,11 +110,13 @@ CLIPPING_SAMPLE_RATIO_THRESHOLD: Final[float] = 0.001
 
 # --- MP3 bitrate floor (Scoring + Validation alignment) ----------------------
 #
-# Scoring (Chain 7) pre-rejects 128/160/192/224 kbps non-FLAC candidates.
+# Scoring (Chain 7) pre-rejects 128/160/192/224/256 kbps non-FLAC candidates.
 # Validation cross-checks that anything making it to Stage 1 actually meets
 # the floor — if a candidate was tagged 320 in slskd metadata but the file's
 # real bitrate is 192, we flag it (slskd uploader misreport / fake).
-MIN_ACCEPTED_MP3_BITRATE_KBPS: Final[int] = 256
+# Floor raised 2026-06-07 from 256 → 320 (DJ-grade requirement; 256 has
+# audible artefacts on a full PA).
+MIN_ACCEPTED_MP3_BITRATE_KBPS: Final[int] = 320
 
 
 # --- Bitrate tolerance --------------------------------------------------------
@@ -117,6 +131,7 @@ __all__ = [
     "BITRATE_TOLERANCE_KBPS",
     "CLIPPING_MAGNITUDE",
     "CLIPPING_SAMPLE_RATIO_THRESHOLD",
+    "DURATION_LONGER_MAX_RATIO",
     "DURATION_TOLERANCE_RATIO",
     "FAKE_FLAC_BRICKWALL_DB",
     "FAKE_FLAC_MAX_CUTOFF_HZ",

@@ -68,6 +68,16 @@ DEFAULT_BLOCK_MS = 5_000
 STARTUP_PEL_RECLAIM_MIN_IDLE_MS = 60_000
 
 
+# Heartbeat key/TTL. Each worker tick refreshes a Redis key with this TTL;
+# Docker healthcheck queries the key and reports unhealthy if absent (key
+# expired = worker silent for HEARTBEAT_TTL_S). Auto-restart then triggers
+# via Docker's `restart: unless-stopped` policy. The 90s TTL covers the
+# worst-case-non-stuck tick (slskd download timeout 60s + processing
+# overhead) without lingering long on a genuinely-dead worker.
+HEARTBEAT_KEY_FMT = "worker:heartbeat:{worker}"
+HEARTBEAT_TTL_S = 90
+
+
 class BaseWorker(ABC, Generic[EventT]):
     """Universal worker base. Subclasses implement `handle()` only."""
 
@@ -123,7 +133,27 @@ class BaseWorker(ABC, Generic[EventT]):
         await self.consumer.claim_stale(
             min_idle_ms=STARTUP_PEL_RECLAIM_MIN_IDLE_MS
         )
+        # Mark alive immediately so Docker healthcheck sees us as up on the
+        # first health probe (before the first tick fires).
+        await self._heartbeat()
         self._group_initialized = True
+
+    async def _heartbeat(self) -> None:
+        """Refresh the heartbeat key so Docker healthchecks see us alive.
+        Called from `start()` and on every `_tick()`; absence = silent worker
+        = container restart. Best-effort: Redis errors are logged at debug
+        level so a transient blip doesn't spam logs."""
+        try:
+            await self.redis.set(
+                HEARTBEAT_KEY_FMT.format(worker=self.WORKER_NAME),
+                self._now().isoformat(),
+                ex=HEARTBEAT_TTL_S,
+            )
+        except Exception as exc:
+            logger.debug(
+                "heartbeat_write_failed",
+                extra={"worker": self.WORKER_NAME, "error": str(exc)},
+            )
 
     async def stop(self) -> None:
         self._stopping.set()
@@ -142,6 +172,10 @@ class BaseWorker(ABC, Generic[EventT]):
     # ------------------------------------------------------------------ loop
 
     async def _tick(self, *, block_ms: int) -> int:
+        # Refresh heartbeat at the top of every tick — even idle ticks
+        # (returning early because no messages) count as "alive" so an idle
+        # worker doesn't get nuked by the healthcheck.
+        await self._heartbeat()
         # Read BEFORE contending for a gear slot. A worker blocking on an empty
         # stream must not occupy a slot — otherwise idle workers starve the
         # workers that actually have messages to process. The gear cap then

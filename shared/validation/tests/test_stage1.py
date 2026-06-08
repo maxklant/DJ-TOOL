@@ -208,8 +208,8 @@ class TestStage1HardFailures:
         assert "duration_mismatch" in (result.reason or "")
 
     def test_duration_at_tolerance_edge_is_valid(self, stub_reader_factory) -> None:
-        """200 000 ms expected, 5% tolerance = ±10 000 ms. 210 000 sits at
-        the edge → valid; 211 000 → invalid."""
+        """200 000 ms expected; 210 000 sits at the +5% edge (well below the
+        long-direction ceiling of 600 000 ms) → valid."""
         path = Path("/lib/edge.flac")
         reader = stub_reader_factory(
             path=path,
@@ -223,12 +223,63 @@ class TestStage1HardFailures:
         )
         assert result.valid is True
 
-    def test_mp3_at_floor_minus_tolerance_is_valid(self, stub_reader_factory) -> None:
-        """256 - 32 = 224 reported still passes (within BITRATE_TOLERANCE_KBPS)."""
-        path = Path("/lib/edge.mp3")
+    def test_extended_mix_at_2x_expected_is_valid(self, stub_reader_factory) -> None:
+        """Spotify reports radio-edit 2:30, file is the Extended Mix 5:00.
+        Under the old symmetric ±5% rule this was rejected at 100% rate;
+        the asymmetric tolerance accepts up to 3× expected duration."""
+        path = Path("/lib/extended.flac")
         reader = stub_reader_factory(
             path=path,
-            metadata=_mp3_metadata(bitrate_kbps=224),
+            metadata=_flac_metadata(duration_ms=300_000),  # 5:00
+            samples=make_wideband_signal(duration_s=5.0),
+        )
+        result = run_stage1(
+            file_path=path,
+            expected_duration_ms=150_000,  # 2:30 — Spotify radio version
+            audio_reader=reader,
+        )
+        assert result.valid is True
+
+    def test_extended_mix_just_under_3x_is_valid(self, stub_reader_factory) -> None:
+        """3× ceiling: 150 000 ms × 3 = 450 000 ms. Just under → valid."""
+        path = Path("/lib/edge_long.flac")
+        reader = stub_reader_factory(
+            path=path,
+            metadata=_flac_metadata(duration_ms=449_000),
+            samples=make_wideband_signal(duration_s=5.0),
+        )
+        result = run_stage1(
+            file_path=path,
+            expected_duration_ms=150_000,
+            audio_reader=reader,
+        )
+        assert result.valid is True
+
+    def test_duration_above_3x_ceiling_is_invalid(self, stub_reader_factory) -> None:
+        """A track 4× longer than Spotify reports is almost certainly the
+        wrong release (DJ-set / album / podcast). Reject."""
+        path = Path("/lib/too_long.flac")
+        reader = stub_reader_factory(
+            path=path,
+            metadata=_flac_metadata(duration_ms=700_000),
+            samples=make_wideband_signal(duration_s=5.0),
+        )
+        result = run_stage1(
+            file_path=path,
+            expected_duration_ms=150_000,
+            audio_reader=reader,
+        )
+        assert result.valid is False
+        assert "duration_mismatch" in (result.reason or "")
+
+    def test_duration_shorter_than_5pct_floor_is_invalid(
+        self, stub_reader_factory
+    ) -> None:
+        """Shorter still triggers the tight ±5% rule — a clipped/wrong upload."""
+        path = Path("/lib/short.flac")
+        reader = stub_reader_factory(
+            path=path,
+            metadata=_flac_metadata(duration_ms=180_000),  # 10% short
             samples=make_wideband_signal(duration_s=5.0),
         )
         result = run_stage1(
@@ -236,7 +287,23 @@ class TestStage1HardFailures:
             expected_duration_ms=200_000,
             audio_reader=reader,
         )
-        # 224 + 32 = 256 → exactly at floor → not below.
+        assert result.valid is False
+        assert "duration_mismatch" in (result.reason or "")
+
+    def test_mp3_at_floor_minus_tolerance_is_valid(self, stub_reader_factory) -> None:
+        """Floor 320 minus tolerance 32 = 288 reported still passes."""
+        path = Path("/lib/edge.mp3")
+        reader = stub_reader_factory(
+            path=path,
+            metadata=_mp3_metadata(bitrate_kbps=288),
+            samples=make_wideband_signal(duration_s=5.0),
+        )
+        result = run_stage1(
+            file_path=path,
+            expected_duration_ms=200_000,
+            audio_reader=reader,
+        )
+        # 288 + 32 = 320 → exactly at floor → not below.
         assert result.valid is True
 
 

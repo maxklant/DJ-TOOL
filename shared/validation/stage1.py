@@ -24,6 +24,7 @@ import numpy as np
 
 from shared.validation.constants import (
     BITRATE_TOLERANCE_KBPS,
+    DURATION_LONGER_MAX_RATIO,
     DURATION_TOLERANCE_RATIO,
     MIN_ACCEPTED_MP3_BITRATE_KBPS,
     QUICK_SCAN_SECONDS,
@@ -66,7 +67,9 @@ def run_stage1(
     audio_reader: AudioReader,
     quick_scan_seconds: float = QUICK_SCAN_SECONDS,
     duration_tolerance_ratio: float = DURATION_TOLERANCE_RATIO,
+    duration_longer_max_ratio: float = DURATION_LONGER_MAX_RATIO,
     spectral_threshold_db: float = SPECTRAL_THRESHOLD_DB,
+    min_mp3_bitrate_kbps: int = MIN_ACCEPTED_MP3_BITRATE_KBPS,
 ) -> Stage1Result:
     """Run Stage 1 validation on a downloaded file.
 
@@ -97,22 +100,32 @@ def run_stage1(
             reasons.append("bitrate_unreported")
             score -= _PENALTY_BITRATE_FLOOR
             valid = False
-        elif metadata.bitrate_kbps + BITRATE_TOLERANCE_KBPS < MIN_ACCEPTED_MP3_BITRATE_KBPS:
+        elif metadata.bitrate_kbps + BITRATE_TOLERANCE_KBPS < min_mp3_bitrate_kbps:
             reasons.append(
                 f"bitrate_below_floor: {metadata.bitrate_kbps} < "
-                f"{MIN_ACCEPTED_MP3_BITRATE_KBPS}"
+                f"{min_mp3_bitrate_kbps}"
             )
             score -= _PENALTY_BITRATE_FLOOR
             valid = False
 
-    # --- duration sanity (±tolerance against Spotify-reported duration) -----
+    # --- duration sanity (asymmetric against Spotify-reported duration) -----
+    #
+    # Spotify reports the radio/album duration; EDM Extended Mixes (V1
+    # target) are routinely 2-3× longer. A shorter file is almost always
+    # a wrong/clipped upload — so we keep ±5% on the "shorter" side and
+    # allow up to N× on the "longer" side.
     if expected_duration_ms > 0:
-        tolerance_ms = int(expected_duration_ms * duration_tolerance_ratio)
-        delta_ms = abs(metadata.duration_ms - expected_duration_ms)
-        if delta_ms > tolerance_ms:
+        short_tolerance_ms = int(expected_duration_ms * duration_tolerance_ratio)
+        long_ceiling_ms = int(expected_duration_ms * duration_longer_max_ratio)
+        actual_ms = metadata.duration_ms
+        too_short = actual_ms < expected_duration_ms - short_tolerance_ms
+        too_long = actual_ms > long_ceiling_ms
+        if too_short or too_long:
             reasons.append(
-                f"duration_mismatch: {metadata.duration_ms}ms vs expected "
-                f"{expected_duration_ms}ms (±{tolerance_ms}ms tolerance)"
+                f"duration_mismatch: {actual_ms}ms vs expected "
+                f"{expected_duration_ms}ms "
+                f"(allowed [{expected_duration_ms - short_tolerance_ms}, "
+                f"{long_ceiling_ms}])"
             )
             score -= _PENALTY_DURATION_MISMATCH
             valid = False

@@ -44,7 +44,13 @@ _POLL_INTERVAL_S = 0.5
 class SlskdFile(BaseModel):
     """One file in a slskd search response. Field names mirror the wire format
     where possible; optional fields are absent on lossless uploads or older
-    Soulseek clients that don't report them."""
+    Soulseek clients that don't report them.
+
+    Peer-health fields (`upload_speed`, `queue_length`, `has_free_upload_slot`)
+    come from the surrounding `SearchResponse`, not the file itself — we copy
+    them down to each file so dedup + sorting can use them downstream without
+    losing the connection to the responding peer.
+    """
 
     uploader: str
     filename: str
@@ -54,11 +60,44 @@ class SlskdFile(BaseModel):
     bit_depth: Optional[int] = None
     length: Optional[int] = Field(default=None, description="duration in seconds")
 
+    # Peer-health snapshot at search time. Used by the search-worker for
+    # filtering + sorting, and by the download-worker (downstream) for
+    # picking the candidate most likely to actually transfer bytes.
+    upload_speed: Optional[int] = Field(
+        default=None, description="bytes/sec reported by peer"
+    )
+    queue_length: Optional[int] = Field(
+        default=None, description="number of waiting uploads"
+    )
+    has_free_upload_slot: Optional[bool] = Field(
+        default=None, description="peer accepts new transfers immediately"
+    )
+
+
+class SlskdNotConnected(RuntimeError):
+    """Raised when the search-worker would fire a query against slskd while
+    slskd itself is disconnected from the Soulseek central server. Letting
+    those queries through wastes time and pollutes the pipeline: slskd
+    returns 409 with "currently: Disconnected", the search-worker records 0
+    candidates, scoring sees nothing to score, and the track ends up in
+    `failed_review` — even though nothing was actually wrong with it.
+
+    The worker raises this from `handle()` BEFORE any DB writes so the track
+    stays in `NORMALIZED` and BaseWorker schedules a retry (1h/6h/24h) per
+    the standard policy. By the next retry, slskd will typically have
+    reconnected and the track gets a real search.
+    """
+
 
 class SlskdClient(Protocol):
     """Adapter contract used by the search-worker. Implementations may hit the
     real slskd HTTP API, return canned data (tests), or wrap a different
     backend. The worker depends only on this Protocol."""
+
+    async def is_server_logged_in(self) -> bool:
+        """Return True iff slskd is connected to the Soulseek central server
+        and logged in (i.e. ready to accept searches)."""
+        ...
 
     async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
         ...
@@ -107,6 +146,26 @@ class SlskdHttpClient:
     async def aclose(self) -> None:
         if self._owns_client:
             await self._client.aclose()
+
+    async def is_server_logged_in(self) -> bool:
+        """GET /api/v0/server. Returns True iff `isLoggedIn` is truthy.
+
+        Failures (network, 5xx, malformed JSON) return False — we're
+        conservative: if we can't tell, treat as not-ready and let the
+        worker retry. The caller's retry policy absorbs transient errors.
+        """
+        try:
+            resp = await self._client.get("/api/v0/server")
+        except Exception as exc:
+            logger.warning("slskd_server_state_check_failed", extra={"error": str(exc)})
+            return False
+        if resp.status_code != 200:
+            return False
+        try:
+            body = resp.json()
+        except Exception:
+            return False
+        return bool(body.get("isLoggedIn"))
 
     async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
         # Cap concurrent slskd POSTs so we don't trip its rate limiter.
@@ -207,28 +266,102 @@ def _is_terminal_state(state: str) -> bool:
     return any(tok in state for tok in _TERMINAL_TOKENS)
 
 
+# Extensions kept after search-time filtering. Anything else (`.wma`, `.m4a`,
+# `.aiff`, `.mp4`, etc.) is dropped before persisting — the download-worker
+# can't sensibly handle them, the scoring-worker would reject them, and they
+# inflate the candidates table for no benefit.
+_KEEP_EXTENSIONS: tuple[str, ...] = (".flac", ".mp3", ".wav")
+
+
+# Peer-health filter. A peer with no free slot AND a queue this deep is
+# almost certainly going to timeout when the download-worker tries to fetch.
+# We keep peers that fail EITHER condition (no free slot but short queue;
+# free slot regardless of queue depth — the queue might drain). The constant
+# is tuned for typical Soulseek upload-queue distributions.
+_MAX_QUEUE_WHEN_NO_FREE_SLOT = 50
+
+
+def _keep_filename(filename: str) -> bool:
+    """Return True if the file extension is one we can actually use."""
+    lower = filename.lower()
+    return any(lower.endswith(ext) for ext in _KEEP_EXTENSIONS)
+
+
+def _peer_is_reachable(
+    *,
+    has_free_upload_slot: Optional[bool],
+    queue_length: Optional[int],
+) -> bool:
+    """Heuristic: drop responses from peers that are clearly going to make
+    the download-worker wait for nothing. Conservative — when slskd doesn't
+    report either field (older clients), we keep the response."""
+    if has_free_upload_slot is True:
+        return True  # peer ready now
+    if has_free_upload_slot is False and (queue_length or 0) > _MAX_QUEUE_WHEN_NO_FREE_SLOT:
+        return False
+    return True  # unknown / partial signal → keep, let download-worker try
+
+
 def _flatten_responses(responses: list[dict[str, Any]]) -> list[SlskdFile]:
-    out: list[SlskdFile] = []
+    """Flatten slskd's per-uploader response list into a sorted SlskdFile
+    list. Two-pass design:
+
+      1. Build the FULL list of files (extension-filtered only) so we always
+         have a fallback set.
+      2. Build the HEALTHY subset by applying the peer-health filter.
+      3. If healthy is non-empty, return it; otherwise return full.
+
+    Why the fallback: for obscure tracks Soulseek often returns a single
+    seeder who reports `hasFreeUploadSlot=False` + a long queue. The strict
+    health filter would drop that seeder → 0 candidates → failed_review even
+    though there's a working file behind it. A dead-peer candidate is still
+    better than no candidate; the download-worker's next-candidate fallback
+    + 1h/6h/24h retry policy will eventually catch it when the queue drains.
+    """
+    full: list[SlskdFile] = []
+    healthy: list[SlskdFile] = []
     for resp in responses:
         uploader = str(resp.get("username", ""))
         if not uploader:
             continue
+        upload_speed = _optional_int(resp.get("uploadSpeed"))
+        queue_length = _optional_int(resp.get("queueLength"))
+        raw_has_slot = resp.get("hasFreeUploadSlot")
+        has_free_upload_slot = (
+            bool(raw_has_slot) if isinstance(raw_has_slot, bool) else None
+        )
+        is_healthy = _peer_is_reachable(
+            has_free_upload_slot=has_free_upload_slot,
+            queue_length=queue_length,
+        )
         for f in resp.get("files", []) or []:
             try:
-                out.append(
-                    SlskdFile(
-                        uploader=uploader,
-                        filename=str(f.get("filename", "")),
-                        size=int(f.get("size", 0)),
-                        bitrate=_optional_int(f.get("bitRate")),
-                        sample_rate=_optional_int(f.get("sampleRate")),
-                        bit_depth=_optional_int(f.get("bitDepth")),
-                        length=_optional_int(f.get("length")),
-                    )
+                filename = str(f.get("filename", ""))
+                if not _keep_filename(filename):
+                    continue
+                file_obj = SlskdFile(
+                    uploader=uploader,
+                    filename=filename,
+                    size=int(f.get("size", 0)),
+                    bitrate=_optional_int(f.get("bitRate")),
+                    sample_rate=_optional_int(f.get("sampleRate")),
+                    bit_depth=_optional_int(f.get("bitDepth")),
+                    length=_optional_int(f.get("length")),
+                    upload_speed=upload_speed,
+                    queue_length=queue_length,
+                    has_free_upload_slot=has_free_upload_slot,
                 )
+                full.append(file_obj)
+                if is_healthy:
+                    healthy.append(file_obj)
             except Exception:
                 # Skip malformed file entries; one bad row doesn't poison the batch.
                 continue
+    out = healthy if healthy else full
+    # Sort by upload_speed DESC so the download-worker (which picks
+    # candidates by score, but uses arrival order as a tie-breaker) is biased
+    # toward fast peers. Unknown speed sorts last.
+    out.sort(key=lambda f: f.upload_speed or 0, reverse=True)
     return out
 
 
@@ -242,7 +375,8 @@ def _optional_int(v: Any) -> Optional[int]:
 
 
 __all__ = [
-    "SlskdFile",
     "SlskdClient",
+    "SlskdFile",
     "SlskdHttpClient",
+    "SlskdNotConnected",
 ]

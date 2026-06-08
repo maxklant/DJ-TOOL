@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SpotifyIngestResponse } from "@/api/types";
-import { PlaylistImporter } from "@/components/PlaylistImporter";
+import { PlaylistImporter } from "@/layout/PlaylistImporter";
 
 vi.mock("@/api/client", async () => {
   const actual = await vi.importActual<typeof import("@/api/client")>("@/api/client");

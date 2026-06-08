@@ -1,9 +1,14 @@
 ---
 status: frozen
-frozen_at: 2026-05-14
-revision: 2
+frozen_at: 2026-06-07
+revision: 3
 budget_tokens: 6000
 ---
+
+<!-- rev 3 (2026-06-07): added tracks.bpm REAL + tracks.camelot_key TEXT for
+     ingest-time Spotify audio-features enrichment and metadata-worker
+     librosa overwrite. See migration 0004. -->
+
 
 # DATABASE_SCHEMA — PostgreSQL (V1)
 
@@ -62,6 +67,12 @@ CREATE TABLE tracks (
   spotify_uri TEXT NOT NULL,
   isrc TEXT,
   status track_status NOT NULL DEFAULT 'discovered',
+  -- rev 3: BPM + Camelot key for DJ workflow. Populated at ingest via
+  -- Spotify Audio Features (free, instant) and overwritten by the
+  -- metadata-worker after librosa analysis (more accurate, especially
+  -- for EDM tracks where Spotify sometimes halves/doubles the tempo).
+  bpm REAL,
+  camelot_key TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX idx_tracks_playlist ON tracks(playlist_id);

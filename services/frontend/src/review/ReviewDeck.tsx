@@ -12,6 +12,7 @@ import { SpectrogramPanel } from "@/review/SpectrogramPanel";
 import { SwipeCard } from "@/review/SwipeCard";
 import { WaveformPlayer } from "@/review/WaveformPlayer";
 import { useReviewDeckStore } from "@/review/store";
+import { useUiStore } from "@/store/ui";
 
 const REVIEW_BUCKETS_TO_INVALIDATE = ["review", "pending", "failed"] as const;
 
@@ -20,6 +21,7 @@ export function ReviewDeck() {
   const index = useReviewDeckStore((s) => s.index);
   const advance = useReviewDeckStore((s) => s.advance);
   const retreat = useReviewDeckStore((s) => s.retreat);
+  const openReviewDetail = useUiStore((s) => s.openReviewDetail);
 
   const query = useQuery<ReviewList>({
     queryKey: reviewQueryKey,
@@ -104,11 +106,20 @@ export function ReviewDeck() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-3 flex items-center justify-between px-2 text-xs text-neutral-500">
-        <span>
-          Reviewing {index + 1} of {items.length}
+      <div className="mb-3 flex items-center justify-between gap-3 px-2 text-xs text-neutral-500">
+        <span className="font-mono">
+          {index + 1} / {items.length}
         </span>
-        <span>→ approve · ← reject · ↑ archive · n next · p prev</span>
+        <button
+          type="button"
+          onClick={() => openReviewDetail(current.review_id)}
+          className="rounded-full bg-surface-raised px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-300 transition hover:bg-surface-hover hover:text-accent"
+        >
+          Open inspector →
+        </button>
+        <span className="hidden font-mono sm:inline">
+          → approve · ← reject · ↑ archive · n next · p prev
+        </span>
       </div>
       <SwipeCard
         item={current}

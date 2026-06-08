@@ -2,13 +2,17 @@ import { ReviewDeck } from "@/review/ReviewDeck";
 
 export function ReviewPage() {
   return (
-    <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <header className="mb-4">
-        <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-50">
+    <main className="flex-1 overflow-y-auto bg-surface-base p-4 sm:p-8">
+      <header className="mb-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
+          Decide
+        </p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-neutral-50">
           Review queue
         </h1>
-        <p className="text-sm text-neutral-500">
-          Decide on tracks the scoring worker couldn't auto-approve. Use the arrow keys.
+        <p className="mt-1 text-sm text-neutral-400">
+          Swipe, click, or use the arrow keys. Hit a card title for full
+          alternates and metadata.
         </p>
       </header>
       <ReviewDeck />

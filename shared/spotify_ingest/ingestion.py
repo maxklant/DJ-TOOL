@@ -21,6 +21,7 @@ from typing import Optional, Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shared.spotify_ingest.audio_features import enrich_tracks_with_audio_features
 from shared.spotify_ingest.checksum import checksum_from_snapshot, checksum_from_uris
 from shared.spotify_ingest.extractor import ExtractedTrack, extract_tracks
 from shared.spotify_ingest.spotify_client import (
@@ -198,6 +199,15 @@ class PlaylistIngestionService:
                 status=TrackStatus.DISCOVERED,
             )
             new_tracks.append((track_row, ext))
+
+        # Best-effort BPM/Camelot enrichment from Spotify Audio Features.
+        # Runs once per ingest, batched 100 IDs/call. Skipped silently if the
+        # API errors — librosa will overwrite later anyway.
+        if new_tracks:
+            await enrich_tracks_with_audio_features(
+                spotify=self.spotify,
+                tracks=[t for t, _ in new_tracks],
+            )
 
         # Emit events. Order: playlist.imported first so consumers can correlate
         # per-track events to the parent playlist if needed.

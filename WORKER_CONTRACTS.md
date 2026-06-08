@@ -1,7 +1,7 @@
 ---
 status: frozen
-frozen_at: 2026-05-10
-revision: 2
+frozen_at: 2026-06-07
+revision: 3
 budget_tokens: 6000
 ---
 
@@ -109,7 +109,12 @@ Responsibilities:
 
 - Bitrate check (matches expected for codec).
 - Codec validation (file is what it claims to be).
-- Duration sanity (within ±5% of Spotify's `duration_ms`).
+- Duration sanity: asymmetric (rev 3, 2026-06-07). Shorter than expected
+  must be within −5%; longer than expected is allowed up to
+  `DURATION_LONGER_MAX_RATIO`× (default 3×). Rationale: EDM Extended Mixes
+  are the V1 target and Spotify reports the radio/album duration even when
+  the catalogued track has a longer mix; the original symmetric ±5% rule
+  rejected 100% of correctly-found Extended downloads.
 - Metadata sanity (artist, title parse).
 - Spectral quick-scan (FFT on a 5-second slice; check cutoff against thresholds in `DOMAIN_RULES.md`).
 - If `suspicious=true`: emits `validation.completed` with `lane=hot, suspicious=true`, which a fan-out routes to the cold-lane Stage 2 queue.

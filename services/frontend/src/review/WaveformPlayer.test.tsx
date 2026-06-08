@@ -3,17 +3,24 @@ import { render, waitFor } from "@testing-library/react";
 
 import { WaveformPlayer } from "@/review/WaveformPlayer";
 
-const mockInstance = {
-  play: vi.fn(),
-  pause: vi.fn(),
-  destroy: vi.fn(),
-  isPlaying: vi.fn().mockReturnValue(false),
-  load: vi.fn().mockResolvedValue(undefined),
-};
-const ctorMock = vi.fn(() => mockInstance);
+// vi.mock factories are hoisted above all top-level code. To share state
+// between the factory and the test body we have to use vi.hoisted, which
+// runs early enough that the mock can grab the same references the tests
+// later assert against.
+const { mockInstance, ctorMock } = vi.hoisted(() => {
+  const mockInstance = {
+    play: vi.fn(),
+    pause: vi.fn(),
+    destroy: vi.fn(),
+    isPlaying: vi.fn().mockReturnValue(false),
+    load: vi.fn().mockResolvedValue(undefined),
+  };
+  const ctorMock = vi.fn(() => mockInstance);
+  return { mockInstance, ctorMock };
+});
 
 vi.mock("wavesurfer.js", () => ({
-  default: { create: (...args: unknown[]) => ctorMock(...args) },
+  default: { create: ctorMock },
 }));
 
 global.fetch = vi.fn().mockResolvedValue({

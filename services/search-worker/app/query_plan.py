@@ -1,21 +1,20 @@
 """Deterministic query plan for the search-worker.
 
-DOMAIN_RULES.md "Search expansion" prescribes five queries per track in fixed
-order, against the "<Artist> <Track>" base form (without mix annotation):
+DOMAIN_RULES.md rev 2 (2026-06-07) "Search expansion": the worker emits a
+small set of queries derived from the `TrackNormalized` event's `aliases`
+field. The first alias (canonical without mix) gets the full suffix
+expansion (bare + FLAC + Extended); every other alias is fired bare-only
+because the alias itself already encodes a precision strategy (reverse,
+title-only, lead-artist-or-remixer + title, title + remixer).
 
-    1. <base> Extended Mix FLAC
-    2. <base> Club Mix
-    3. <base> Original Mix
-    4. <base> FLAC
-    5. <base> 320
-
-Bonus expansion (added 2026-06): the normalization-worker also emits
-`reverse` ("Title Artist", filename-style) and `title_only` ("Title") aliases
-that were unused. Real Soulseek filenames often omit the artist or list it
-last; querying the reverse and title-only forms recovers tracks that the
-strict <Artist> <Track> queries miss. Each bonus base runs only the two
-most-valuable suffixes (Extended Mix and FLAC) to keep total per-track
-latency proportional.
+Rationale for the rev-2 redesign and the 2026-06-07 multi-alias expansion:
+    The original suffix set ("Extended Mix FLAC", "Club Mix", ...) returned
+    ZERO candidates for ~78% of obscure EDM uploads because Soulseek
+    filenames almost never contain those phrases verbatim. The bare
+    `<artist> <track>` query recovers 30-200× more files, and the new
+    lead-artist (or remixer) alias fixes the multi-artist + remix-tag
+    failures where the canonical query bundles too many tokens for
+    slskd's full-text match to fire at all.
 
 The plan is computed from the `TrackNormalized` event alone — no DB or
 network. Same input → same query list, every time.
@@ -23,44 +22,24 @@ network. Same input → same query list, every time.
 
 from __future__ import annotations
 
-from typing import Sequence
+import unicodedata
 
 from shared.queue.events import MixType, TrackNormalized
 
 
-# DOMAIN_RULES.md primary suffix set — appended to the without-mix base form.
+# Suffixes applied to the FIRST alias (the canonical without-mix base).
+# Order matters only for cache-hit warmth; queries fire in parallel.
 _PRIMARY_SUFFIXES: tuple[str, ...] = (
-    "Extended Mix FLAC",
-    "Club Mix",
-    "Original Mix",
-    "FLAC",
-    "320",
-)
-
-# Bonus suffix set — applied to the reverse + title-only bases. Trimmed to
-# the two most-valuable queries to cap added latency. Extended Mix first
-# because that's the DJ-tool target; FLAC second to catch lossless without
-# an explicit Extended tag in the filename.
-_BONUS_SUFFIXES: tuple[str, ...] = (
-    "Extended Mix",
-    "FLAC",
+    "",            # bare baseline — catches obscure uploads
+    "FLAC",        # lossless preference
+    "Extended",    # DJ-format preference (not "Extended Mix" — too specific)
 )
 
 
 def base_query_from_event(event: TrackNormalized) -> str:
-    """Pick the without-mix base form from the normalization-worker's aliases.
-
-    The alias list (Chain 5) emits in fixed order: `[canonical, without_mix,
-    reverse, title_only]`, then deduplicates preserving order. So:
-
-        - If `mix_type == UNKNOWN`: canonical == without_mix, dedup collapses
-          them, and `aliases[0]` is the without-mix form.
-        - Otherwise: `aliases[0]` is canonical-with-mix and `aliases[1]` is
-          without-mix.
-
-    Falls back to whichever alias is available if the list is shorter than
-    expected (defensive — the chain-5 contract guarantees ≥3 entries).
-    """
+    """Pick the without-mix `<artist> <track>` base form — alias[0] for
+    UNKNOWN mix (canonical and without_mix collapse) or alias[1] for known
+    mix tracks. Kept for tests/callers that want the primary alias only."""
     aliases = event.aliases
     if not aliases:
         return event.normalized_query
@@ -71,52 +50,98 @@ def base_query_from_event(event: TrackNormalized) -> str:
     return aliases[0]
 
 
-def _bonus_bases_from_event(event: TrackNormalized) -> list[str]:
-    """Return the `reverse` and `title_only` bases for bonus queries, if any.
-
-    Index mapping into `event.aliases` (Chain 5 contract):
-        UNKNOWN-mix: [without_mix, reverse, title_only]                (3 entries)
-        known mix:   [canonical, without_mix, reverse, title_only]     (4 entries)
-    Anything shorter falls back to an empty list — no bonus expansion.
-    """
+def title_only_base_from_event(event: TrackNormalized) -> str:
+    """Pick the title-only alias by content (the shortest entry that is a
+    pure title — i.e. doesn't contain any artist tokens). Kept for callers
+    that need it specifically; the main `build_queries` iterates all
+    aliases and doesn't need this helper."""
     aliases = event.aliases
-    if event.mix_type is MixType.UNKNOWN:
-        return [a.strip() for a in aliases[1:3] if a and a.strip()]
-    return [a.strip() for a in aliases[2:4] if a and a.strip()]
+    idx = 2 if event.mix_type is MixType.UNKNOWN else 3
+    if len(aliases) <= idx:
+        return ""
+    return aliases[idx].strip()
+
+
+def strip_diacritics(text: str) -> str:
+    """Strip combining marks (NFKD decompose → drop combining bytes).
+
+    Soulseek's search index is largely ASCII; queries containing combining
+    diacritics (`Malóne`, `Tiësto`, `Beyoncé`) frequently return zero hits
+    even when the underlying filename uses the unaccented form.
+
+    Idempotent on already-ASCII strings.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 def build_queries(event: TrackNormalized) -> list[str]:
-    """Return search queries for this track.
+    """Return the deterministic query list for a track event.
 
-    First 5 entries are the DOMAIN_RULES.md primary set against the
-    without-mix base (the frozen contract). Additional entries are bonus
-    expansion across the `reverse` and `title_only` aliases — at most 4
-    extra queries, deduped against the primary list. Total: 5-9 queries.
+    Layout:
+        - First alias (canonical without-mix): full suffix expansion
+            <alias>, <alias> FLAC, <alias> Extended
+        - All subsequent aliases (reverse, title-only, lead-artist-or-remixer
+            + title, title + remixer): bare-only, one query each.
+
+    Diacritics are stripped from every emitted query (slskd's index is
+    ASCII-friendly). Duplicates are collapsed preserving order. Empty
+    aliases are skipped. Typical output: 5-8 unique queries.
     """
-    primary = base_query_from_event(event).strip()
-    if not primary:
-        return []
+    aliases = list(event.aliases) if event.aliases else []
+    bases: list[str] = []
+    for a in aliases:
+        cleaned = strip_diacritics(a.strip())
+        if cleaned:
+            bases.append(cleaned)
 
-    queries: list[str] = [f"{primary} {suffix}" for suffix in _PRIMARY_SUFFIXES]
-    seen: set[str] = set(queries)
+    queries: list[str] = []
+    seen: set[str] = set()
 
-    for bonus in _bonus_bases_from_event(event):
-        for suffix in _BONUS_SUFFIXES:
-            q = f"{bonus} {suffix}".strip()
-            if q and q not in seen:
-                seen.add(q)
-                queries.append(q)
+    def add(q: str) -> None:
+        q = q.strip()
+        if q and q not in seen:
+            seen.add(q)
+            queries.append(q)
+
+    if not bases:
+        # Defensive fallback: synthesize from raw normalized_query.
+        nq = strip_diacritics(event.normalized_query.strip())
+        if nq:
+            for suffix in _PRIMARY_SUFFIXES:
+                add(f"{nq} {suffix}" if suffix else nq)
+        return queries
+
+    # Primary base is the WITHOUT-MIX form (via base_query_from_event), NOT
+    # bases[0]. For known-mix tracks bases[0] is the canonical form that
+    # already includes "Extended Mix"; appending "FLAC" to that yields
+    # "<artist> <track> Extended Mix FLAC" — the rev-2 dead-zero query.
+    primary = strip_diacritics(base_query_from_event(event).strip())
+    if primary:
+        for suffix in _PRIMARY_SUFFIXES:
+            add(f"{primary} {suffix}" if suffix else primary)
+
+    # Every alias also fires bare. Includes the canonical (with mix words),
+    # reverse, title-only, lead-artist-or-remixer + title, title + remixer.
+    # add() dedups the primary-bare entry that was already added above.
+    for base in bases:
+        add(base)
+
     return queries
 
 
 def query_count() -> int:
-    """Expose the canonical primary count for tests/metrics. Bonus queries
-    are variable per-track (0-4 extra), so this remains the contract floor."""
-    return len(_PRIMARY_SUFFIXES)
+    """Maximum queries per track. Variable in practice (5-8) because dedup
+    may collapse aliases with each other when the artist string is empty
+    or matches the title. Tests/metrics use this as the contract ceiling."""
+    # 3 suffixes on primary + up to 5 additional bare aliases = 8 max.
+    return len(_PRIMARY_SUFFIXES) + 5
 
 
 __all__ = [
     "base_query_from_event",
     "build_queries",
     "query_count",
+    "strip_diacritics",
+    "title_only_base_from_event",
 ]

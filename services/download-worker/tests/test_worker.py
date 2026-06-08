@@ -384,7 +384,8 @@ async def test_replay_inserts_no_duplicate_downloads_row(
 async def test_slskd_failure_raises_into_basework_retry(
     db_session, redis, worker, stub_slskd
 ):
-    """slskd error bubbles up; BaseWorker's retry path catches it."""
+    """slskd error bubbles up after every candidate has been tried;
+    BaseWorker's retry path catches it."""
     from app.slskd_transfer import SlskdTransferError
 
     track = await _seed_track(db_session)
@@ -405,6 +406,86 @@ async def test_slskd_failure_raises_into_basework_retry(
     assert rows == []
     await db_session.refresh(track)
     assert track.status == TrackStatus.DOWNLOADING
+
+
+async def test_fallback_to_next_candidate_when_primary_fails(
+    db_session, redis, worker
+):
+    """When the scoring winner's peer fails, the worker tries the next
+    highest-scored candidate inline — no 1h backoff for a dead peer when
+    we already have other candidates in the DB."""
+    from dataclasses import dataclass, field
+    from pathlib import Path as _P
+    from typing import Optional as _Opt
+
+    from app.slskd_transfer import SlskdTransferError
+
+    track = await _seed_track(db_session)
+    primary = await _seed_candidate(
+        db_session, track_id=track.id,
+        uploader="dead_peer", filename="primary.flac", score=150,
+    )
+    backup = await _seed_candidate(
+        db_session, track_id=track.id,
+        uploader="alive_peer", filename="backup.flac", score=140,
+    )
+
+    @dataclass
+    class _OnePerCandidateStub:
+        """Fails on `primary.flac`, succeeds on anything else."""
+        base_dir: _P
+        payload: bytes = b"OK"
+        calls: list = field(default_factory=list)
+        logged_in: bool = True
+
+        async def is_server_logged_in(self) -> bool:
+            return self.logged_in
+
+        async def cleanup_terminal_transfers(self) -> int:
+            return 0
+
+        async def download(
+            self, *, uploader: str, filename: str, size: int,
+            timeout_s: float = 600.0,
+        ) -> _P:
+            self.calls.append(filename)
+            if filename == "primary.flac":
+                raise SlskdTransferError("primary peer dead")
+            target = self.base_dir / uploader / _P(filename).name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(self.payload)
+            return target
+
+    # Swap the worker's stub for this candidate-selective one.
+    from app.worker import DownloadWorker
+    import tempfile
+    tmp = _P(tempfile.mkdtemp())
+    stub = _OnePerCandidateStub(base_dir=tmp)
+    worker._slskd = stub  # type: ignore[attr-defined]
+
+    event = make_candidate_scored(track_id=track.id, candidate_id=primary.id)
+    await worker.handle(event)
+
+    # Both candidates were attempted in order.
+    assert stub.calls == ["primary.flac", "backup.flac"]
+
+    # Download row created and points at the BACKUP candidate (the actual
+    # downloaded file), not the scoring winner.
+    rows = (
+        await db_session.execute(select(Download).where(Download.track_id == track.id))
+    ).scalars().all()
+    assert len(rows) == 1
+    assert rows[0].candidate_id == backup.id
+
+    # Track advanced all the way to DOWNLOADED.
+    await db_session.refresh(track)
+    assert track.status == TrackStatus.DOWNLOADED
+
+    # download.completed event was emitted with the BACKUP candidate's id.
+    msgs = await redis.xrange("queue:download.completed")
+    assert len(msgs) == 1
+    payload = json.loads(msgs[0][1]["payload"])
+    assert payload["candidate_id"] == str(backup.id)
 
 
 # ---------------------------------------------------------------- run_once integration

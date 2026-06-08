@@ -14,7 +14,12 @@ import signal
 from redis.asyncio import Redis
 
 from app.slskd_transfer import SlskdHttpTransferClient
-from app.worker import DownloadWorker
+from app.worker import (
+    DEFAULT_PEL_CLEANUP_INTERVAL_S,
+    DEFAULT_STUCK_SWEEP_INTERVAL_S,
+    DEFAULT_TRANSFER_CLEANUP_INTERVAL_S,
+    DownloadWorker,
+)
 from db.session import get_sessionmaker
 from shared.config import get_settings
 
@@ -34,6 +39,9 @@ async def main() -> None:
         redis,
         slskd=slskd,
         sessionmaker=get_sessionmaker(),
+        transfer_cleanup_interval_s=DEFAULT_TRANSFER_CLEANUP_INTERVAL_S,
+        pel_cleanup_interval_s=DEFAULT_PEL_CLEANUP_INTERVAL_S,
+        stuck_sweep_interval_s=DEFAULT_STUCK_SWEEP_INTERVAL_S,
     )
 
     loop = asyncio.get_running_loop()
@@ -52,9 +60,12 @@ async def main() -> None:
             pass
 
     runner = asyncio.create_task(worker.run())
+    transfer_cleanup = asyncio.create_task(worker.run_periodic_transfer_cleanup())
+    pel_cleanup = asyncio.create_task(worker.run_periodic_pel_cleanup())
+    stuck_sweep = asyncio.create_task(worker.run_periodic_stuck_sweep())
     await stop_event.wait()
     await worker.stop()
-    await runner
+    await asyncio.gather(runner, transfer_cleanup, pel_cleanup, stuck_sweep)
     await slskd.aclose()
     await redis.aclose()
 

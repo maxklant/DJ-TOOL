@@ -1,7 +1,7 @@
 ---
 status: frozen
-frozen_at: 2026-05-09
-revision: 1
+frozen_at: 2026-06-07
+revision: 3
 budget_tokens: 6000
 ---
 
@@ -109,11 +109,38 @@ Implementation lives in `uploader_reputation` table; updated by the validation w
 
 Generate slskd queries for each track in this order; stop when a confident candidate is found:
 
-1. `<Artist> <Track> Extended Mix FLAC`
-2. `<Artist> <Track> Club Mix`
-3. `<Artist> <Track> Original Mix`
-4. `<Artist> <Track> FLAC`
-5. `<Artist> <Track> 320`
+1. `<Artist> <Track>`            — baseline (no format filter; recovers obscure tracks)
+2. `<Artist> <Track> FLAC`       — lossless preference
+3. `<Artist> <Track> Extended`   — DJ-format preference
+4. `<Track>`                     — title-only fallback (catches mislabeled uploads)
+5. `<Track> Extended`            — title-only DJ-format fallback
+
+Revision rationale (2026-06-07, rev 2): the previous suffix set
+(`Extended Mix FLAC`, `Club Mix`, `Original Mix`, `FLAC`, `320`) was too
+restrictive — empirical probing against slskd showed 0 candidates for ~78%
+of EDM single-name uploads (Grenno, AYYBO, GENESI, etc.) because Soulseek
+filenames rarely contain the exact phrase "Extended Mix FLAC". Bare
+`<Artist> <Track>` returns 30-200× more files; ranking precision is then
+the scoring-worker's job, not the search-worker's. The title-only fallback
+catches uploads that drop the artist name entirely.
+
+Rev 3 (2026-06-07): multi-alias expansion. The normalization-worker now
+emits two additional aliases (slots 5 and 6):
+
+  - `<lead-artist-or-remixer> <core-title>` — for tracks with featuring
+    credits or remixers, the canonical alias bundled too many tokens for
+    Soulseek's full-text match to fire at all. Examples that previously
+    returned 0 hits: "Dom Dolla, Nelly Furtado eat your man" (canonical)
+    → now also `dom dolla eat your man` (88 hits). For remix tracks:
+    "firebeatz grooveyard mary go wild firebeatz remix" → also
+    `firebeatz mary go wild` (remixer + core title).
+  - `<core-title> <remixer>` (remix only) — Soulseek filenames also
+    commonly follow "Mary Go Wild (Firebeatz Remix).flac" pattern, so
+    the title-first form is fired bare too.
+
+The search-worker fires the primary alias (without-mix) with bare + FLAC
++ Extended suffixes, then every alias bare-only. Max 8 queries per track,
+typically 5-7 after dedup.
 
 ### Normalization (deterministic)
 

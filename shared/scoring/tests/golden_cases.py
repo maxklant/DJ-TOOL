@@ -184,7 +184,7 @@ GOLDEN_CASES: list[GoldenCase] = [
         "auto",
     ),
     (
-        "mp3_256_review_boundary",
+        "mp3_256_pre_rejected",
         CandidateInput(
             candidate_id=_cid("mp3_256"),
             uploader="x",
@@ -195,9 +195,10 @@ GOLDEN_CASES: list[GoldenCase] = [
         "SomeTrack (Original Mix)",
         MixType.ORIGINAL,
         0.0,
-        # 80 (Original) + 10 (256) = 90
-        90,
-        "auto",
+        # 2026-06-07: 256 is now in REJECTED_BITRATES (DJ-grade floor 320).
+        # Pre-score reject path → score 0, decision "reject".
+        0,
+        "reject",
     ),
     (
         "unknown_codec_aac",
@@ -206,7 +207,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             uploader="x",
             filename="ArtistA - SomeTrack (Extended Mix).m4a",
             codec="aac",
-            bitrate=256,
+            bitrate=320,  # bumped from 256 so it survives the rejection floor
         ),
         "SomeTrack (Extended Mix)",
         MixType.EXTENDED,
@@ -399,6 +400,10 @@ GOLDEN_CASES: list[GoldenCase] = [
     ),
 
     # ----------------------------------------------------------- score boundaries
+    # NB: 2026-06-07 bumped bitrate 256 → 320 throughout so these tests
+    # exercise score-boundary behavior without tripping the new 320 floor.
+    # Quality contribution: 320 = 30 (vs previous 256 = 10), so total score
+    # bumps by 20 in each case.
     (
         "exactly_at_s_min",
         CandidateInput(
@@ -406,13 +411,13 @@ GOLDEN_CASES: list[GoldenCase] = [
             uploader="x",
             filename="Artist - Title (Original Mix).mp3",
             codec="mp3",
-            bitrate=256,
+            bitrate=320,
         ),
         "Title (Original Mix)",
         MixType.ORIGINAL,
         0.0,
-        # 80 (Original) + 10 (256) = 90 — well above S_MIN; gap=90 ≥ G_auto → auto
-        90,
+        # 80 (Original) + 30 (320) = 110 — well above S_MIN; gap=110 ≥ G_auto → auto
+        110,
         "auto",
     ),
     (
@@ -422,13 +427,13 @@ GOLDEN_CASES: list[GoldenCase] = [
             uploader="x",
             filename="Artist - Title (Intro Edit).mp3",
             codec="mp3",
-            bitrate=256,
+            bitrate=320,
         ),
         "Title (Intro Edit)",
         MixType.EDIT,
         0.0,
-        # 50 (Edit) + 10 (256) = 60 — exactly at S_MIN, eligible.
-        60,
+        # 50 (Edit) + 30 (320) = 80 — above S_MIN, eligible for auto.
+        80,
         "auto",
     ),
     (
@@ -438,13 +443,13 @@ GOLDEN_CASES: list[GoldenCase] = [
             uploader="x",
             filename="Artist - Title.mp3",
             codec="mp3",
-            bitrate=256,
+            bitrate=320,
         ),
         "Title",
         MixType.UNKNOWN,
         0.0,
-        # 30 (UNKNOWN) + 10 (256) = 40 — between S_REJECT (30) and S_MIN (60)
-        40,
-        "reject",
+        # 30 (UNKNOWN) + 30 (320) = 60 — exactly at S_MIN, just eligible.
+        60,
+        "auto",
     ),
 ]

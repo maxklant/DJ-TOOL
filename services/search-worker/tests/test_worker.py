@@ -141,7 +141,7 @@ async def test_handle_emits_search_completed_with_correct_envelope(
     event = make_track_normalized(track_id=track.id)
     # Seed query #1 with a single result so we know there are candidates.
     slskd_stub.set(
-        "deadmau5 strobe Extended Mix FLAC",
+        "deadmau5 strobe",
         [make_slskd_file()],
     )
 
@@ -160,7 +160,7 @@ async def test_handle_emits_search_completed_with_correct_envelope(
 async def test_handle_advances_track_status_to_searching(db_session, redis, worker, slskd_stub):
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
 
@@ -175,7 +175,7 @@ async def test_handle_persists_candidates_with_uploader_filename_bitrate_codec(
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
     slskd_stub.set(
-        "deadmau5 strobe Extended Mix FLAC",
+        "deadmau5 strobe",
         [
             make_slskd_file(
                 uploader="good_uploader",
@@ -184,7 +184,7 @@ async def test_handle_persists_candidates_with_uploader_filename_bitrate_codec(
         ],
     )
     slskd_stub.set(
-        "deadmau5 strobe Club Mix",
+        "deadmau5 strobe FLAC",
         [
             make_slskd_file(
                 uploader="other",
@@ -216,35 +216,32 @@ async def test_handle_runs_all_queries_when_below_early_stop(
     db_session, redis, worker, slskd_stub
 ):
     """No early-stop fires when each query returns at most one result and
-    the cumulative pool stays below the threshold. The worker should hit
-    slskd for every query (5 primary + 4 bonus = 9 with the default
-    EXTENDED-mix fixture). Order is no longer asserted — queries now run
-    in parallel via asyncio.as_completed."""
+    the cumulative pool stays below the threshold. Per the 2026-06-07
+    multi-alias expansion the worker fires the primary's suffix set plus
+    each alias bare. Order is no longer asserted — queries run in parallel
+    via asyncio.as_completed."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    # Only seed query #1 with a result; the rest return empty.
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    # Only seed one query with a result; the rest return empty.
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
 
-    # All 9 queries attempted (set-based — parallel as_completed doesn't
-    # guarantee call order).
-    assert len(slskd_stub.calls) == 9
     calls = set(slskd_stub.calls)
-    assert calls == {
-        # Primary 5 against "deadmau5 strobe" base.
-        "deadmau5 strobe Extended Mix FLAC",
-        "deadmau5 strobe Club Mix",
-        "deadmau5 strobe Original Mix",
+    # Primary "deadmau5 strobe" with bare/FLAC/Extended suffixes
+    # + canonical alias "deadmau5 strobe extended mix"
+    # + reverse "strobe deadmau5"
+    # + title-only "strobe"
+    expected = {
+        "deadmau5 strobe",
         "deadmau5 strobe FLAC",
-        "deadmau5 strobe 320",
-        # Bonus 2 against "strobe deadmau5" (reverse) base.
-        "strobe deadmau5 Extended Mix",
-        "strobe deadmau5 FLAC",
-        # Bonus 2 against "strobe" (title-only) base.
-        "strobe Extended Mix",
-        "strobe FLAC",
+        "deadmau5 strobe Extended",
+        "deadmau5 strobe extended mix",
+        "strobe deadmau5",
+        "strobe",
     }
+    assert calls == expected
+    assert len(slskd_stub.calls) == len(expected)
 
 
 async def test_handle_caches_search_results_in_redis_with_ttl(
@@ -254,12 +251,12 @@ async def test_handle_caches_search_results_in_redis_with_ttl(
     set (so the 24h policy is enforced by Redis)."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
 
     # The query we seeded must have a populated cache entry with TTL.
-    key = cache_key("deadmau5 strobe Extended Mix FLAC")
+    key = cache_key("deadmau5 strobe")
     assert (await redis.type(key)) == "hash"
     ttl = await redis.ttl(key)
     assert ttl > 0
@@ -273,11 +270,11 @@ async def test_second_run_hits_cache_and_skips_slskd(
     first call."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
     calls_after_first = len(slskd_stub.calls)
-    assert calls_after_first == 9  # 5 primary + 4 bonus
+    assert calls_after_first == 6  # primary 3 + canonical + reverse + title
 
     # Run a different (but identical-aliases) event — same queries.
     event2 = make_track_normalized(track_id=track.id)
@@ -290,7 +287,7 @@ async def test_second_run_hits_cache_and_skips_slskd(
 async def test_duplicate_collapse_merges_same_uploader_filename_across_queries(
     db_session, redis, worker, slskd_stub
 ):
-    """The same FLAC file surfaced by query #1 and query #4 should produce
+    """The same FLAC file surfaced by two different queries should produce
     one candidate row, not two."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
@@ -298,7 +295,7 @@ async def test_duplicate_collapse_merges_same_uploader_filename_across_queries(
         uploader="dup_uploader",
         filename="Strobe.flac",
     )
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [shared_file])
+    slskd_stub.set("deadmau5 strobe", [shared_file])
     slskd_stub.set("deadmau5 strobe FLAC", [shared_file])
 
     await worker.handle(event)
@@ -340,6 +337,9 @@ async def test_handle_enforces_per_query_timeout(
     elapsed = time.monotonic() - t0
 
     # 5 queries × 0.05s ≈ 0.25s plus overhead. Well below the 30s budget.
+    # Note: the wait_for around the inner client uses 10× the inner timeout,
+    # so the absolute ceiling is per_query_timeout_s × 10 = 0.5s per query
+    # but the inner timeout fires first.
     assert elapsed < 5.0
     # No candidates persisted, but the event still emitted with count=0.
     msgs = await redis.xrange("queue:search.completed")
@@ -354,7 +354,7 @@ async def test_handle_event_payload_round_trips_through_search_completed_model(
     emit. parse_event() must succeed against the live payload."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
 
@@ -372,7 +372,7 @@ async def test_handle_idempotent_replay_keeps_same_event_id(
     (uuid5 of input), so downstream consumers can dedup."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
     await worker.handle(event)  # replay
@@ -391,6 +391,41 @@ async def test_handle_raises_when_track_missing_from_db(db_session, redis, worke
         await worker.handle(event)
 
 
+async def test_handle_raises_slskd_not_connected_when_logged_out(
+    db_session, redis, clock, ms_clock, db_sessionmaker,
+):
+    """When slskd reports `isLoggedIn=false`, the worker must raise
+    SlskdNotConnected BEFORE touching the DB. Otherwise a slskd↔Soulseek
+    disconnect window silently drops every in-flight track to failed_review."""
+    from app.slskd_client import SlskdNotConnected
+
+    track = await _seed_track(db_session)
+    event = make_track_normalized(track_id=track.id)
+
+    stub = StubSlskdClient(logged_in=False)
+    offline_worker = SearchWorker(
+        redis,
+        slskd=stub,
+        sessionmaker=db_sessionmaker,
+        now=clock,
+        clock_ms=ms_clock,
+        per_query_timeout_s=0.05,
+        gear_backoff_seconds=0,
+    )
+
+    with pytest.raises(SlskdNotConnected):
+        await offline_worker.handle(event)
+
+    # Critical: status MUST remain NORMALIZED so the retry can pick it up.
+    await db_session.refresh(track)
+    assert track.status == TrackStatus.NORMALIZED
+    # And no queries were ever fired.
+    assert stub.calls == []
+    # And no search.completed was emitted.
+    msgs = await redis.xrange("queue:search.completed")
+    assert msgs == []
+
+
 async def test_handle_records_search_time_ms(
     db_session, redis, worker, slskd_stub, ms_clock
 ):
@@ -407,7 +442,7 @@ async def test_handle_records_search_time_ms(
         return await base_search(query, timeout_s=timeout_s)
 
     slskd_stub.search = timed_search  # type: ignore[assignment]
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     await worker.handle(event)
 
@@ -425,7 +460,7 @@ async def test_run_once_consumes_track_normalized_and_emits_search_completed(
     message was acked."""
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    slskd_stub.set("deadmau5 strobe Extended Mix FLAC", [make_slskd_file()])
+    slskd_stub.set("deadmau5 strobe", [make_slskd_file()])
 
     publisher = EventPublisher(redis)
     await publisher.publish(event)
@@ -468,6 +503,9 @@ async def test_early_stop_cancels_in_flight_queries(
             self.calls: list[str] = []
             self.awoke: int = 0
 
+        async def is_server_logged_in(self) -> bool:
+            return True
+
         async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
             self.calls.append(query)
             if query == self._fast_query:
@@ -479,7 +517,7 @@ async def test_early_stop_cancels_in_flight_queries(
 
     track = await _seed_track(db_session)
     event = make_track_normalized(track_id=track.id)
-    fast_query = "deadmau5 strobe Extended Mix FLAC"
+    fast_query = "deadmau5 strobe"
     many = [
         make_slskd_file(
             uploader=f"uploader_{i}",
@@ -499,8 +537,9 @@ async def test_early_stop_cancels_in_flight_queries(
 
     await _asyncio.wait_for(worker.handle(event), timeout=5.0)
 
-    # All 9 queries were initiated.
-    assert len(stub.calls) == 9
+    # All queries were initiated (6 under the 2026-06-07 multi-alias plan:
+    # primary x 3 suffixes + canonical alias + reverse + title-only).
+    assert len(stub.calls) == 6
     # None of the hang-path queries got past their sleep — early-stop cancelled
     # them before they could complete naturally.
     assert stub.awoke == 0

@@ -102,6 +102,8 @@ class Track(Base):
         nullable=False,
         server_default=text("'discovered'::track_status"),
     )
+    bpm: Mapped[Optional[float]] = mapped_column(REAL)
+    camelot_key: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = _ts_now()
 
     playlist: Mapped["Playlist"] = relationship(back_populates="tracks")

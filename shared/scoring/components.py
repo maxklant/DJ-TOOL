@@ -60,7 +60,7 @@ def mix_priority_points(mix_type: MixType) -> int:
 
 def quality_points(codec: Optional[str], bitrate: Optional[int]) -> int:
     """Look up the quality contribution. FLAC is bitrate-insensitive; MP3
-    lookups round DOWN to the nearest known tier (320 or 256).
+    lookups require >= 320 kbps (anything below is rejected pre-score).
 
     Returns 0 for unknown/unrecognized codec+bitrate combos so they don't
     inflate scores, but DOES NOT veto the candidate — `is_rejected_quality()`
@@ -76,9 +76,7 @@ def quality_points(codec: Optional[str], bitrate: Optional[int]) -> int:
             return 0
         if bitrate >= 320:
             return QUALITY_POINTS[("mp3", 320)]
-        if bitrate >= 256:
-            return QUALITY_POINTS[("mp3", 256)]
-        return 0  # below 256 = should have been rejected pre-score
+        return 0  # below 320 = should have been rejected pre-score
     # AAC, WAV, OGG and friends aren't in the spec's quality table — score 0.
     return 0
 

@@ -126,14 +126,26 @@ def make_track_normalized(
 class StubSlskdClient:
     """In-memory `SlskdClient` for worker tests. Maps query strings to canned
     file lists; unknown queries return an empty list. Records call history so
-    tests can assert which queries were hit (including dedup-via-cache)."""
+    tests can assert which queries were hit (including dedup-via-cache).
 
-    def __init__(self, responses: Optional[dict[str, list[SlskdFile]]] = None) -> None:
+    `logged_in` defaults to True so existing tests behave as before; set it
+    to False to exercise the SlskdNotConnected guard path."""
+
+    def __init__(
+        self,
+        responses: Optional[dict[str, list[SlskdFile]]] = None,
+        *,
+        logged_in: bool = True,
+    ) -> None:
         self._responses: dict[str, list[SlskdFile]] = dict(responses or {})
         self.calls: list[str] = []
+        self.logged_in = logged_in
 
     def set(self, query: str, files: list[SlskdFile]) -> None:
         self._responses[query] = files
+
+    async def is_server_logged_in(self) -> bool:
+        return self.logged_in
 
     async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
         self.calls.append(query)
@@ -147,6 +159,9 @@ class HangingSlskdClient:
 
     def __init__(self) -> None:
         self.calls: list[str] = []
+
+    async def is_server_logged_in(self) -> bool:
+        return True
 
     async def search(self, query: str, *, timeout_s: float = 30.0) -> list[SlskdFile]:
         import asyncio

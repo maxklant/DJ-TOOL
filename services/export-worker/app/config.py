@@ -26,8 +26,19 @@ FINGERPRINT_POLL_INTERVAL_S: Final[float] = 1.0
 EXPORT_BY_COPY: Final[bool] = True
 
 
+# How often the periodic refresher rewrites MISSING.txt for every playlist.
+# The event-driven refresh inside `handle()` already keeps a playlist's
+# manifest current the moment any of its tracks moves through export. This
+# fallback exists for the edge case where ZERO tracks in a playlist ever
+# reach `metadata.enriched` (e.g. every candidate gets rejected by scoring
+# or every download fails). 60 s keeps the file fresh without hammering the
+# DB; raise it to 300 s on tight CPU budgets.
+MANIFEST_REFRESH_INTERVAL_S: Final[float] = 60.0
+
+
 __all__ = [
     "EXPORT_BY_COPY",
     "FINGERPRINT_POLL_INTERVAL_S",
     "FINGERPRINT_POLL_TIMEOUT_S",
+    "MANIFEST_REFRESH_INTERVAL_S",
 ]

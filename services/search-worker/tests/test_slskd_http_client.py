@@ -349,3 +349,365 @@ async def test_search_delete_failure_is_swallowed():
         await client.aclose()
     assert len(results) == 1
     assert results[0].uploader == "alice"
+
+
+# ---------------------------------------------------------------- extension filter
+
+async def test_search_drops_files_with_unsupported_extension():
+    """Only .flac, .mp3, .wav are retained — other extensions (.wma, .m4a,
+    .aiff, .mp4) are dropped at the HTTP-client boundary so the candidates
+    table doesn't fill with files the rest of the pipeline can't handle."""
+    search_id = "eeee1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "alice",
+                        "files": [
+                            {"filename": "keeper.flac", "size": 1000},
+                            {"filename": "drop_me.wma", "size": 1000},
+                            {"filename": "drop_me.m4a", "size": 1000},
+                            {"filename": "keeper.mp3", "size": 1000},
+                            {"filename": "drop_me.aiff", "size": 1000},
+                            {"filename": "keeper.wav", "size": 1000},
+                            {"filename": "drop_me.mp4", "size": 1000},
+                        ],
+                    }
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+
+    names = {r.filename for r in results}
+    assert names == {"keeper.flac", "keeper.mp3", "keeper.wav"}
+
+
+# ---------------------------------------------------------------- peer health
+
+async def test_search_drops_peers_with_no_free_slot_and_long_queue():
+    """A peer with hasFreeUploadSlot=false AND a queue deeper than the
+    threshold is dropped — the download-worker would just time out waiting."""
+    search_id = "ffff1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "stuck_peer",
+                        "hasFreeUploadSlot": False,
+                        "queueLength": 200,
+                        "uploadSpeed": 0,
+                        "files": [{"filename": "stuck.flac", "size": 1000}],
+                    },
+                    {
+                        "username": "ready_peer",
+                        "hasFreeUploadSlot": True,
+                        "queueLength": 0,
+                        "uploadSpeed": 5_000_000,
+                        "files": [{"filename": "ready.flac", "size": 1000}],
+                    },
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+
+    uploaders = {r.uploader for r in results}
+    assert uploaders == {"ready_peer"}
+    assert results[0].upload_speed == 5_000_000
+    assert results[0].queue_length == 0
+    assert results[0].has_free_upload_slot is True
+
+
+async def test_search_keeps_peers_with_short_queue_even_without_free_slot():
+    """A peer with no free slot but a short queue is kept — the queue may
+    drain soon and the candidate is worth trying."""
+    search_id = "ggggg111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "short_queue_peer",
+                        "hasFreeUploadSlot": False,
+                        "queueLength": 3,
+                        "uploadSpeed": 100_000,
+                        "files": [{"filename": "ok.flac", "size": 1000}],
+                    }
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    assert len(results) == 1
+    assert results[0].uploader == "short_queue_peer"
+
+
+async def test_search_keeps_peers_without_health_signals():
+    """Older slskd clients don't report hasFreeUploadSlot or queueLength.
+    Without signal we must keep the response — the worker can still try."""
+    search_id = "hhhh1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "old_client",
+                        "files": [{"filename": "t.flac", "size": 1000}],
+                    }
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    assert len(results) == 1
+    assert results[0].uploader == "old_client"
+    assert results[0].upload_speed is None
+
+
+async def test_search_falls_back_to_all_when_health_filter_empties_result():
+    """When every peer fails the health filter (no free slot + long queue),
+    return the unfiltered set rather than zero. A dead-peer candidate is
+    still better than none — the download-worker's fallback + retry catches
+    these once the peer's queue drains."""
+    search_id = "jjjj1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "stuck_peer_1",
+                        "hasFreeUploadSlot": False,
+                        "queueLength": 100,
+                        "uploadSpeed": 0,
+                        "files": [{"filename": "obscure.flac", "size": 1000}],
+                    },
+                    {
+                        "username": "stuck_peer_2",
+                        "hasFreeUploadSlot": False,
+                        "queueLength": 200,
+                        "uploadSpeed": 0,
+                        "files": [{"filename": "obscure_alt.flac", "size": 1000}],
+                    },
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("obscure track", timeout_s=2.0)
+    finally:
+        await client.aclose()
+
+    uploaders = {r.uploader for r in results}
+    assert uploaders == {"stuck_peer_1", "stuck_peer_2"}
+
+
+async def test_search_prefers_healthy_when_mix_of_healthy_and_dead():
+    """The fallback only kicks in when health filter empties — if SOME peers
+    are healthy, dead ones still get dropped (we have better options)."""
+    search_id = "kkkk1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "stuck_peer",
+                        "hasFreeUploadSlot": False,
+                        "queueLength": 100,
+                        "uploadSpeed": 0,
+                        "files": [{"filename": "dead.flac", "size": 1000}],
+                    },
+                    {
+                        "username": "healthy_peer",
+                        "hasFreeUploadSlot": True,
+                        "queueLength": 0,
+                        "uploadSpeed": 1_000_000,
+                        "files": [{"filename": "healthy.flac", "size": 1000}],
+                    },
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    uploaders = {r.uploader for r in results}
+    assert uploaders == {"healthy_peer"}
+
+
+async def test_search_sorts_by_upload_speed_desc():
+    """Fast peers sort first so downstream (download-worker) is biased
+    toward likely-to-succeed transfers."""
+    search_id = "iiii1111-2222-3333-4444-555555555555"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": search_id})
+        if request.url.path.endswith("/responses"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "username": "slow",
+                        "hasFreeUploadSlot": True,
+                        "uploadSpeed": 100_000,
+                        "files": [{"filename": "slow.flac", "size": 1000}],
+                    },
+                    {
+                        "username": "fast",
+                        "hasFreeUploadSlot": True,
+                        "uploadSpeed": 5_000_000,
+                        "files": [{"filename": "fast.flac", "size": 1000}],
+                    },
+                    {
+                        "username": "medium",
+                        "hasFreeUploadSlot": True,
+                        "uploadSpeed": 1_000_000,
+                        "files": [{"filename": "medium.flac", "size": 1000}],
+                    },
+                ],
+            )
+        if request.method == "GET":
+            return httpx.Response(200, json={"state": "Completed"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = _make_client(handler)
+    try:
+        results = await client.search("Q", timeout_s=2.0)
+    finally:
+        await client.aclose()
+    assert [r.uploader for r in results] == ["fast", "medium", "slow"]
+
+
+# ---------------------------------------------------------------- server state
+
+async def test_is_server_logged_in_returns_true_when_logged_in():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v0/server"
+        return httpx.Response(
+            200,
+            json={
+                "state": "Connected, LoggedIn",
+                "isConnected": True,
+                "isLoggedIn": True,
+                "isLoggingIn": False,
+            },
+        )
+
+    client = _make_client(handler)
+    try:
+        assert await client.is_server_logged_in() is True
+    finally:
+        await client.aclose()
+
+
+async def test_is_server_logged_in_returns_false_when_disconnected():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "state": "Disconnected",
+                "isConnected": False,
+                "isLoggedIn": False,
+            },
+        )
+
+    client = _make_client(handler)
+    try:
+        assert await client.is_server_logged_in() is False
+    finally:
+        await client.aclose()
+
+
+async def test_is_server_logged_in_returns_false_on_http_error():
+    """Network error or 5xx → treat as not-ready (conservative)."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="server unavailable")
+
+    client = _make_client(handler)
+    try:
+        assert await client.is_server_logged_in() is False
+    finally:
+        await client.aclose()
+
+
+async def test_is_server_logged_in_returns_false_on_malformed_body():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="not json")
+
+    client = _make_client(handler)
+    try:
+        assert await client.is_server_logged_in() is False
+    finally:
+        await client.aclose()

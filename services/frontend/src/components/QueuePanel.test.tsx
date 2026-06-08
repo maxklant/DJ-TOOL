@@ -53,6 +53,9 @@ describe("QueuePanel", () => {
           created_at: "2026-05-12T12:00:00Z",
           bucket: "pending",
           review_reason: null,
+          bpm: null,
+          camelot_key: null,
+          playlist_id: null,
         },
         {
           id: "22222222-2222-2222-2222-222222222222",
@@ -63,6 +66,9 @@ describe("QueuePanel", () => {
           created_at: "2026-05-12T12:01:00Z",
           bucket: "pending",
           review_reason: null,
+          bpm: null,
+          camelot_key: null,
+          playlist_id: null,
         },
       ],
     });
@@ -117,6 +123,9 @@ describe("QueuePanel", () => {
           created_at: "2026-05-12T12:02:00Z",
           bucket: "review",
           review_reason: "confidence_gap",
+          bpm: null,
+          camelot_key: null,
+          playlist_id: null,
         },
       ],
     });

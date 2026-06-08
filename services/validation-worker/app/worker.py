@@ -53,6 +53,7 @@ from shared.validation import (
     run_stage1,
     run_stage2,
 )
+from shared.config import runtime as runtime_config
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
 from shared.worker.status import advance_track_status
@@ -141,12 +142,23 @@ class Stage1Worker(BaseWorker[DownloadCompleted]):
         # --- audio analysis (no DB session held) -----------------------------
         if existing_result is None:
             await self._phase(event.track_id, "validation.stage1.analyzing")
-            result = await asyncio.to_thread(
-                run_stage1,
+            # Pull the live MP3 bitrate floor from runtime config so an
+            # operator edit via the Settings UI applies to the very next
+            # validation without restarting the worker.
+            try:
+                min_bitrate = int(
+                    await runtime_config.get(self.redis, "MIN_MP3_BITRATE_KBPS")
+                )
+            except Exception:
+                min_bitrate = None
+            stage1_kwargs = dict(
                 file_path=file_path,
                 expected_duration_ms=expected_duration_ms,
                 audio_reader=self._audio_reader,
             )
+            if min_bitrate is not None:
+                stage1_kwargs["min_mp3_bitrate_kbps"] = min_bitrate
+            result = await asyncio.to_thread(run_stage1, **stage1_kwargs)
         else:
             result = existing_result
 

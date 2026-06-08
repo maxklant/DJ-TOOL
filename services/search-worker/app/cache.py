@@ -34,8 +34,13 @@ from app.slskd_client import SlskdFile
 logger = logging.getLogger("search-worker.cache")
 
 
-# 24h. Per chain prompt + ARCHITECTURE.md ("TTL 24h").
+# 24h for non-empty cache entries. Per chain prompt + ARCHITECTURE.md.
 SEARCH_CACHE_TTL_S = 24 * 60 * 60
+# 1h for empty results. Soulseek peer availability shifts hour-to-hour: a
+# query that returned 0 files now may return 10 in an hour. Letting empty
+# entries expire faster lets the retry path (and reseed) recover sooner
+# without manually flushing the cache.
+SEARCH_CACHE_EMPTY_TTL_S = 60 * 60
 _KEY_PREFIX = "cache:search:"
 
 
@@ -59,10 +64,12 @@ class SearchCache:
         redis: Redis,
         *,
         ttl_seconds: int = SEARCH_CACHE_TTL_S,
+        empty_ttl_seconds: int = SEARCH_CACHE_EMPTY_TTL_S,
         now: Callable[[], datetime] | None = None,
     ) -> None:
         self._redis = redis
         self._ttl = ttl_seconds
+        self._empty_ttl = empty_ttl_seconds
         self._now = now or (lambda: datetime.now(timezone.utc))
 
     async def get(self, query: str) -> Optional[list[SlskdFile]]:
@@ -85,9 +92,13 @@ class SearchCache:
             return None
 
     async def set(self, query: str, results: list[SlskdFile]) -> None:
-        """Overwrite the cache entry. TTL is reset on every write."""
+        """Overwrite the cache entry. TTL is adaptive: empty results expire
+        after `empty_ttl_seconds` (default 1h) so the next run gets a fresh
+        slskd shot; non-empty entries get the full `ttl_seconds` (default
+        24h). Reset on every write."""
         key = cache_key(query)
         body = json.dumps([f.model_dump() for f in results])
+        ttl_s = self._empty_ttl if not results else self._ttl
         try:
             await self._redis.hset(
                 key,
@@ -97,7 +108,7 @@ class SearchCache:
                     "cached_at": self._now().isoformat(),
                 },
             )
-            await self._redis.pexpire(key, self._ttl * 1000)
+            await self._redis.pexpire(key, ttl_s * 1000)
         except Exception as exc:
             logger.warning(
                 "search_cache_write_failed", extra={"key": key, "error": str(exc)}
@@ -105,6 +116,7 @@ class SearchCache:
 
 
 __all__ = [
+    "SEARCH_CACHE_EMPTY_TTL_S",
     "SEARCH_CACHE_TTL_S",
     "SearchCache",
     "cache_key",

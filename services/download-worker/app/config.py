@@ -28,7 +28,11 @@ from shared.queue.events import Lane  # re-export not needed; type alias only
 MAX_CONCURRENT_DOWNLOADS_PER_GEAR: Final[dict[str, int]] = {
     "quiet":  1,
     "normal": 3,
-    "turbo":  8,
+    # Bumped 2026-06-07 from 8 → 12. With the rev-2 search expansion and
+    # #2 candidate fallback, the per-worker semaphore was the bottleneck on
+    # well-seeded tracks. 50% more parallel slskd transfers per worker;
+    # slskd's own internal limits absorb the load without 429s.
+    "turbo":  12,
 }
 
 # Fallback when the gear value is unrecognized. Mirrors GearLever's own

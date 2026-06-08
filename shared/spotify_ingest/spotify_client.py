@@ -21,6 +21,9 @@ logger = logging.getLogger("spotify-worker.client")
 SPOTIFY_API_BASE = "https://api.spotify.com/v1"
 PLAYLIST_TRACKS_PAGE_SIZE = 100
 
+# Spotify's batch audio-features endpoint accepts up to 100 IDs per call.
+AUDIO_FEATURES_BATCH_SIZE = 100
+
 # Inline retry policy for transient HTTP failures during a single ingestion
 # request. The persistent [1h, 6h, 24h] retry policy from DOMAIN_RULES.md
 # applies to per-track stages downstream, not to playlist imports.
@@ -128,6 +131,11 @@ class SpotifyClient:
             f"{last_exc}"
         )
 
+    async def get_track(self, track_id: str) -> dict:
+        """Fetch a single track's metadata (album, images, etc.)."""
+        url = f"{self.api_base}/tracks/{track_id}"
+        return await self._request("GET", url)
+
     async def get_playlist(self, playlist_id: str) -> dict:
         """Fetch playlist metadata. The first page of tracks is included in the
         response; remaining pages must be fetched via `get_playlist_tracks`."""
@@ -149,6 +157,42 @@ class SpotifyClient:
             url,
             params={"offset": offset, "limit": limit},
         )
+
+    async def get_audio_features_batch(
+        self,
+        track_ids: list[str],
+    ) -> dict[str, dict]:
+        """Fetch tempo/key/mode for up to 100 tracks per call.
+
+        Returns a dict keyed by Spotify track id; tracks the API couldn't
+        analyse (some local-files, very short audio) are simply absent.
+        Splits longer input lists into 100-id chunks.
+
+        Best-effort: a Spotify error here logs + returns the partial dict
+        rather than crashing ingestion — BPM/key is enrichment, not
+        critical-path data.
+        """
+        out: dict[str, dict] = {}
+        for i in range(0, len(track_ids), AUDIO_FEATURES_BATCH_SIZE):
+            batch = track_ids[i : i + AUDIO_FEATURES_BATCH_SIZE]
+            url = f"{self.api_base}/audio-features"
+            try:
+                resp = await self._request(
+                    "GET", url, params={"ids": ",".join(batch)}
+                )
+            except SpotifyAPIError as exc:
+                logger.warning(
+                    "audio_features_fetch_failed",
+                    extra={"chunk_size": len(batch), "err": str(exc)},
+                )
+                continue
+            for feat in resp.get("audio_features") or []:
+                if not feat:
+                    continue  # Spotify returns `null` for unanalyzable tracks
+                tid = feat.get("id")
+                if tid:
+                    out[tid] = feat
+        return out
 
     async def fetch_all_playlist_tracks(
         self,

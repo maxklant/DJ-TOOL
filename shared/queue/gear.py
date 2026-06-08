@@ -41,7 +41,13 @@ LANE_ACTIVE_TTL_S = 1800
 GEAR_CAPS: dict[str, dict[str, int]] = {
     "quiet": {"hot": 1, "cold": 0},
     "normal": {"hot": 2, "cold": 1},
-    "turbo": {"hot": 4, "cold": 4},
+    # Bumped 2026-06-07 to relieve the throughput floor under Soulseek-peer
+    # network conditions: with the rev-2 search expansion + #2 candidate
+    # fallback in place, the local concurrency cap was the active limiter
+    # when many tracks had no offline candidates. 50% increase keeps slskd
+    # rate-limit risk modest (slskd handles ~6 concurrent search POSTs and
+    # ~8 concurrent transfer initiations comfortably in observation).
+    "turbo": {"hot": 6, "cold": 6},
 }
 
 # Atomic try-acquire. INCR + check-against-cap; rollback (DECR) and return 0

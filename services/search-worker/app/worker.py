@@ -50,7 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.cache import SearchCache
 from app.dedup import collapse_duplicates
 from app.query_plan import build_queries
-from app.slskd_client import SlskdClient, SlskdFile
+from app.slskd_client import SlskdClient, SlskdFile, SlskdNotConnected
 from db.enums import TrackStatus
 from db.models import Candidate, Track
 from shared.queue.events import BaseEvent, SearchCompleted, TrackNormalized
@@ -136,6 +136,20 @@ class SearchWorker(BaseWorker[TrackNormalized]):
     async def handle(self, event: TrackNormalized) -> None:
         start_ms = self._clock_ms()
         await self._phase(event.track_id, "search.received")
+
+        # --- guard: refuse to process if slskd is disconnected from Soulseek
+        #
+        # Without this, a slskd↔Soulseek disconnect window (which happens
+        # multiple times per day on slsknet.org under load) silently turns
+        # every track in flight into a `failed_review` because every query
+        # returns 409. Raising SlskdNotConnected here keeps the track in
+        # NORMALIZED, lets BaseWorker schedule a retry (1h/6h/24h), and lets
+        # slskd recover on its own without us bricking the playlist.
+        if not await self._slskd.is_server_logged_in():
+            await self._phase(event.track_id, "search.slskd_offline")
+            raise SlskdNotConnected(
+                "slskd is not logged in to Soulseek; deferring search"
+            )
 
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
         async with sessionmaker() as session:

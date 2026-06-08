@@ -1,9 +1,13 @@
 """Filesystem layout for the Rekordbox export tree.
 
-V1 layout: `<EXPORT_PATH>/<safe-artist>/<safe-artist> - <safe-title>.<ext>`.
-Single-artist-per-folder is the convention rekordbox expects and matches
-how most DJs browse their library. Future V2 may add genre folders or a
-configurable template.
+Per-playlist flat layout:
+    `<EXPORT_PATH>/<safe-playlist>/<safe-artist> - <safe-title>.<ext>`
+
+Each Spotify playlist gets its own folder, named after the playlist. Inside
+the folder the tracks live flat — Rekordbox doesn't care, and DJs typically
+import the folder as a crate. A sidecar `MISSING.txt` (written by
+`shared/library/manifest.py`) lists tracks the pipeline couldn't acquire,
+with the reason in parentheses, so the user can search for them manually.
 
 `safe_name(text)` strips characters that are illegal on Windows / NTFS so
 the export tree is portable across hosts (Windows host + WSL backend).
@@ -36,9 +40,15 @@ def safe_name(text: str) -> str:
     return cleaned[:200] if cleaned else "_"
 
 
+def build_playlist_folder(export_root: Path, playlist_name: str) -> Path:
+    """Return the folder that holds a playlist's exported tracks + manifest."""
+    return export_root / safe_name(playlist_name)
+
+
 def build_export_path(
     *,
     export_root: Path,
+    playlist_name: str,
     artist: str,
     title: str,
     source_ext: str,
@@ -46,16 +56,17 @@ def build_export_path(
     """Return the destination path for a track under EXPORT_PATH.
 
     `source_ext` is the audio file's extension (with leading dot if present,
-    or bare). Output: `<root>/<safe-artist>/<safe-artist> - <safe-title>.<ext>`.
+    or bare). Output: `<root>/<safe-playlist>/<safe-artist> - <safe-title>.<ext>`.
     """
     safe_artist = safe_name(artist)
     safe_title = safe_name(title)
     ext = source_ext.lower().lstrip(".") or "bin"
-    folder = export_root / safe_artist
+    folder = build_playlist_folder(export_root, playlist_name)
     return folder / f"{safe_artist} - {safe_title}.{ext}"
 
 
 __all__ = [
     "build_export_path",
+    "build_playlist_folder",
     "safe_name",
 ]

@@ -88,6 +88,10 @@ class SlskdTransferClient(Protocol):
     the real slskd HTTP API, return canned data (tests), or wrap a different
     backend. The worker depends only on this Protocol."""
 
+    async def is_server_logged_in(self) -> bool:
+        """Return True iff slskd is connected to the Soulseek central server
+        and logged in (i.e. ready to initiate transfers)."""
+
     async def download(
         self,
         *,
@@ -99,10 +103,20 @@ class SlskdTransferClient(Protocol):
         """Initiate the transfer, wait for completion, return the local path
         of the downloaded file. Raises `SlskdTransferError` on failure."""
 
+    async def cleanup_terminal_transfers(self) -> int:
+        """DELETE every transfer in a non-success terminal state (Errored,
+        Cancelled, TimedOut, Rejected). Returns the count removed."""
+
 
 class SlskdTransferError(RuntimeError):
     """Raised when a transfer ends in a non-success terminal state, or when
     the daemon doesn't reach a terminal state within `timeout_s`."""
+
+
+class SlskdNotConnected(RuntimeError):
+    """Raised when the download-worker would issue a transfer while slskd is
+    disconnected from the Soulseek central server. Lets the worker defer
+    instead of consuming retries on a no-op."""
 
 
 class SlskdHttpTransferClient:
@@ -151,6 +165,81 @@ class SlskdHttpTransferClient:
     async def aclose(self) -> None:
         if self._owns_client:
             await self._client.aclose()
+
+    async def is_server_logged_in(self) -> bool:
+        """GET /api/v0/server. Returns True iff `isLoggedIn` is truthy.
+
+        Failures (network, 5xx, malformed JSON) return False — conservative:
+        if we can't tell, treat as not-ready and let the worker retry."""
+        try:
+            resp = await self._client.get("/api/v0/server")
+        except Exception as exc:
+            logger.warning(
+                "slskd_server_state_check_failed", extra={"error": str(exc)}
+            )
+            return False
+        if resp.status_code != 200:
+            return False
+        try:
+            body = resp.json()
+        except Exception:
+            return False
+        return bool(body.get("isLoggedIn"))
+
+    async def cleanup_terminal_transfers(self) -> int:
+        """Delete every transfer in a non-success terminal state.
+
+        slskd's transfer API leaves finished transfers in memory; without a
+        periodic sweep the `/transfers/downloads` payload grows hundreds of
+        entries deep over a few days, slowing every state poll. We delete
+        anything terminal-but-not-Succeeded; Succeeded entries stay for audit.
+        Best-effort: per-DELETE failures are logged but don't fail the loop."""
+        try:
+            resp = await self._client.get("/api/v0/transfers/downloads")
+        except Exception as exc:
+            logger.warning(
+                "slskd_transfer_cleanup_list_failed", extra={"error": str(exc)}
+            )
+            return 0
+        if resp.status_code != 200:
+            return 0
+        try:
+            users = resp.json()
+        except Exception:
+            return 0
+
+        removed = 0
+        for user in users or []:
+            username = user.get("username", "")
+            if not username:
+                continue
+            for directory in user.get("directories", []) or []:
+                for f in directory.get("files", []) or []:
+                    state = f.get("state", "")
+                    file_id = f.get("id", "")
+                    if not file_id or not state:
+                        continue
+                    if "Succeeded" in state:
+                        continue
+                    if not any(
+                        tok in state
+                        for tok in ("Errored", "Cancelled", "TimedOut", "Rejected")
+                    ):
+                        continue
+                    try:
+                        del_resp = await self._client.delete(
+                            f"/api/v0/transfers/downloads/{username}/{file_id}"
+                        )
+                        if del_resp.status_code < 400:
+                            removed += 1
+                    except Exception as exc:
+                        logger.warning(
+                            "slskd_transfer_cleanup_delete_failed",
+                            extra={"file_id": file_id, "error": str(exc)},
+                        )
+        if removed:
+            logger.info("slskd_transfer_cleanup", extra={"removed": removed})
+        return removed
 
     async def download(
         self,

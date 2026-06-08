@@ -32,10 +32,10 @@ from tests.conftest import make_metadata_enriched
 
 # ---------------------------------------------------------------- helpers
 
-async def _seed_playlist(sessionmaker) -> UUID:
+async def _seed_playlist(sessionmaker, *, name: str = "P") -> UUID:
     async with sessionmaker() as session:
         playlist = Playlist(
-            spotify_id=f"sp_{uuid4().hex[:8]}", name="P", checksum="c"
+            spotify_id=f"sp_{uuid4().hex[:8]}", name=name, checksum="c"
         )
         session.add(playlist)
         await session.commit()
@@ -141,7 +141,7 @@ class TestHappyPath:
     async def test_copies_file_to_export_layout(
         self, redis, db_sessionmaker, clock, audio_fixtures, tmp_path,
     ) -> None:
-        playlist_id = await _seed_playlist(db_sessionmaker)
+        playlist_id = await _seed_playlist(db_sessionmaker, name="EDM Workout")
 
         source = tmp_path / "source.flac"
         shutil.copyfile(audio_fixtures.clean_flac, source)
@@ -160,7 +160,7 @@ class TestHappyPath:
         )
         await worker.handle(make_metadata_enriched(track_id=track_id))
 
-        dest = export_root / "Artist" / "Artist - My Track.flac"
+        dest = export_root / "EDM Workout" / "Artist - My Track.flac"
         assert dest.exists()
         # Copy by default: source still present.
         assert source.exists()
@@ -188,7 +188,7 @@ class TestHappyPath:
     async def test_emits_library_exported(
         self, redis, db_sessionmaker, clock, audio_fixtures, tmp_path,
     ) -> None:
-        playlist_id = await _seed_playlist(db_sessionmaker)
+        playlist_id = await _seed_playlist(db_sessionmaker, name="EDM Workout")
         source = tmp_path / "source.flac"
         shutil.copyfile(audio_fixtures.clean_flac, source)
         track_id = await _seed_pipeline(
@@ -211,6 +211,8 @@ class TestHappyPath:
         assert isinstance(parsed, LibraryExported)
         assert parsed.track_id == track_id
         assert parsed.export_path.endswith("Artist - MyTrack.flac")
+        # Path includes the playlist folder.
+        assert "EDM Workout" in parsed.export_path
         assert parsed.event_id == derive_event_id(event.event_id)
 
 
@@ -282,8 +284,10 @@ class TestDuplicates:
         )
         await worker.handle(make_metadata_enriched(track_id=loser_id))
 
-        # No file written, no emission, status unchanged.
-        assert not (export_root / "A").exists()
+        # Audio file was NOT written, no emission, status unchanged. The
+        # playlist folder DOES get created because the manifest refresh
+        # writes MISSING.txt there even for skip-duplicate events.
+        assert not (export_root / "P" / "A - Loser.flac").exists()
         entries = await redis.xrange("queue:library.exported")
         assert entries == []
         async with db_sessionmaker() as session:
@@ -366,7 +370,7 @@ class TestReplay:
         await worker.handle(event)
 
         # Delete the source file. Replay must NOT try to re-copy.
-        dest = export_root / "A" / "A - T.flac"
+        dest = export_root / "P" / "A - T.flac"
         assert dest.exists()
         source.unlink()
         # Re-set status (the worker advanced it to EXPORTED on first run).
