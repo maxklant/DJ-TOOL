@@ -1,209 +1,307 @@
 # DJ Tool
 
-Personal EDM DJ music-intelligence pipeline. Spotify playlist → slskd download of the best version → validation + BPM/key/waveform enrichment → Rekordbox-ready export. Tinder-style review for ambiguous candidates.
+> Drop a Spotify playlist in, get a Rekordbox-ready folder out.
 
-Single-user, single-machine. Built in 11 sequential build chains under `prompts/build/`.
+An end-to-end music pipeline for DJs. Takes a Spotify playlist, finds the best available version of each track on the Soulseek network via [slskd](https://github.com/slskd/slskd), validates the audio, fills in BPM + Camelot key + waveform, and exports a tagged library you can drag straight into Rekordbox / Serato / Traktor.
 
-## Current state
+Built single-user / single-machine. All you need is Docker and a Spotify developer app.
 
-| Chain | Module | Status |
-|---|---|---|
-| 1 | Infrastructure (Docker, Redis, Postgres, FastAPI scaffold) | done |
-| 2 | Database layer (SQLAlchemy 2 + Alembic + repos) | done |
-| 3 | Queue layer (Redis streams + `BaseWorker` + DLQ + gear lever) | done |
-| 4 | Spotify ingestion (OAuth + playlist delta) | done |
-| 5 | Normalization engine (title/artist + mix detection) | done |
-| 6 | Search system (slskd fanout + cache + dedup) | done |
-| 7 | Scoring engine (score + confidence-gap routing) | done |
-| 8 | Validation pipeline (Stage 1 + Stage 2 + download) | done |
-| 9 | Metadata intelligence (BPM, Camelot, waveform, fingerprint, export) | done |
-| 10 | Frontend foundation (React shell + WS + 5 queue panels) | done |
-| 11 | Tinder review UI (swipe deck + waveform + spectrogram + shortcuts) | done |
+---
 
-All 11 chains complete, **plus a V1-integration pass**: the 9 workers + slskd are now wired into `docker-compose.yml`, Spotify import is UI-triggered, and the pipeline has been run end-to-end. The **front half is proven** — an 800-track playlist flowed discover → normalize → search (live slskd) → score. The **back half (download → validation → metadata → fingerprint → export) is not yet verified** — see "What's left" below.
+## ⚠️ Read this first
 
-See `current-state.md` for the full delta and milestone history.
+This project is for **personal, non-commercial use**. It downloads files from a peer-to-peer network. You are responsible for understanding and complying with the copyright, licensing, and platform-of-use rules in your jurisdiction. Don't use this to redistribute music. Don't use this to monetise music you don't own. If you DJ professionally, buy the tracks — this tool is for curation, learning, and the long tail of music that isn't sold anywhere else.
 
-## Prereqs
+The authors take no responsibility for misuse.
 
-- Windows host (paths below assume Windows) or Linux/macOS
-- Docker Desktop — give it ≥6 GB RAM (Settings → Resources), the build is heavy
-- Node 20+ (for the frontend dev server)
-- Python 3.12+ (only if you want to run the test suites locally)
-- A Soulseek account (username + password) — slskd registers it on first connect if it doesn't exist yet
-- A Spotify developer app (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`)
+---
 
-slskd runs as a compose service now — you do **not** install it on the host.
+## What it does
 
-## First-time setup
+```
+Spotify playlist URL
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  ingest (Spotify OAuth) → normalize → search (slskd / Soulseek)  │
+│        → score (gap-confidence routing) → review (Tinder UI)     │
+│             → download → validate → enrich (librosa BPM + Key)   │
+│                  → embed tags → dedup → export                   │
+└──────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+   Per-playlist folder with:
+   • tagged audio files (FLAC / MP3 320)
+   • MISSING.txt for what couldn't be found
+```
+
+**Highlights:**
+- 🎵 **DJ-grade only** — FLAC or 320 kbps MP3, nothing lower
+- 🥁 **BPM + Camelot key** embedded in every file (librosa-derived, Rekordbox reads it)
+- 🤖 **Tinder-style review** when the scoring engine isn't sure which candidate is the right one
+- 🎚️ **Real-time UI** — bucket counts, worker heartbeats, live event log, throughput sparkline
+- 🔁 **Self-healing** — stuck downloads auto-recover, failed tracks get a one-click retry
+- 🔍 **Filter + sort by BPM / key / length / playlist** so you can build sets from your library
+- 🎛️ **Editable thresholds** — confidence gap, bitrate floor, retry timeouts (no restart needed)
+- 📊 **Folder-per-playlist** export ready for Rekordbox import
+
+---
+
+## Prerequisites
+
+| Requirement | Why |
+|---|---|
+| **Docker Desktop** (≥6 GB RAM allocated) | Runs Postgres, Redis, slskd, and 10+ worker services |
+| **Node 20+** | Frontend dev server (Vite) |
+| **A Spotify developer app** ([create one here](https://developer.spotify.com/dashboard)) | Reads playlists via the official API |
+| **A Soulseek account** ([slsknet.org](https://www.slsknet.org)) | Where the audio actually comes from |
+| **~10 GB disk** for a meaningful library | Audio files |
+| Python 3.12+ (optional) | Only needed to run the test suite locally |
+
+Spotify's audio-features endpoint is **dead** for new apps (Spotify deprecated it in late 2024). BPM/Key comes from local librosa analysis after download — works for any track regardless of Spotify metadata.
+
+---
+
+## Setup
+
+### 1. Clone + env
 
 ```bash
+git clone <this-repo>
+cd dj-tool
 cp .env.example .env
 ```
 
-Fill in `.env`:
-- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
-- `SPOTIFY_REDIRECT_URI=http://127.0.0.1:8000/auth/spotify/callback` (Spotify deprecated `localhost`)
-- `SLSKD_SLSK_USERNAME`, `SLSKD_SLSK_PASSWORD` — your Soulseek login
-- `SLSKD_API_KEY` — any 64-char string (slskd auth is disabled on the internal network anyway)
-- Host bind-mount paths `MUSIC_LIBRARY_HOST` / `ARCHIVE_HOST` / `EXPORT_HOST` / `DOWNLOADS_HOST` (default `C:/dj-tool/*`)
-- Leave `MUSIC_LIBRARY_PATH` / `ARCHIVE_PATH` / `EXPORT_PATH` / `SLSKD_HOST` at their container-internal defaults (`/library`, `/archive`, `/export`, `http://slskd:5030`)
+Edit `.env` and fill in:
 
-Create the host folders the workers bind-mount:
+| Key | What to put |
+|---|---|
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | From your Spotify dev app |
+| `SPOTIFY_REDIRECT_URI` | Add `http://127.0.0.1:8000/auth/spotify/callback` in the Spotify dev console too |
+| `SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD` | Your Soulseek login (slskd creates the account on first connect if it doesn't exist) |
+| `SLSKD_API_KEY` | Any random 64-character string |
+| `MUSIC_LIBRARY_HOST` / `ARCHIVE_HOST` / `EXPORT_HOST` / `DOWNLOADS_HOST` | Absolute paths on your host where files live (Windows: `C:/dj-tool/library` etc.) |
+
+Leave the `*_PATH` keys (container-internal mount points) and the `POSTGRES_*` / `REDIS_*` defaults alone unless you know what you're doing.
+
+### 2. Create the host folders
+
+The workers bind-mount these — they have to pre-exist.
+
+**Windows (PowerShell):**
+```powershell
+mkdir C:/dj-tool/library, C:/dj-tool/archive, C:/dj-tool/export, C:/dj-tool/downloads, C:/dj-tool/downloads/incomplete
+```
+
+**macOS / Linux:**
+```bash
+mkdir -p ~/dj-tool/{library,archive,export,downloads/incomplete}
+# then update the *_HOST paths in .env accordingly
+```
+
+`downloads/incomplete` must exist — slskd won't create it.
+
+### 3. Build + run the stack
+
+```bash
+docker compose up -d --build
+```
+
+This brings up Postgres, Redis, slskd, the FastAPI gateway, and 10 worker services (~14 containers total). First build is slow (~10 minutes); subsequent rebuilds are seconds.
+
+If Docker Desktop falls over building everything in parallel:
+
+```bash
+COMPOSE_PARALLEL_LIMIT=1 docker compose build
+```
+
+### 4. Frontend
+
+```bash
+cd services/frontend
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**.
+
+### 5. One-time Spotify OAuth
+
+The Spotify API needs a one-time browser handshake to mint your refresh token. Two PowerShell helpers wrap the docker calls:
 
 ```powershell
-mkdir C:/dj-tool/library C:/dj-tool/archive C:/dj-tool/export C:/dj-tool/downloads C:/dj-tool/downloads/incomplete
+# Print the authorize URL
+./scripts/spotify-auth-url.ps1
+# → open the URL in a browser, click Agree.
+# → the browser lands on a 404 — that's expected.
+# → copy the entire URL from the address bar.
+
+# Exchange the code (reads from your clipboard)
+./scripts/spotify-auth-paste.ps1
+# → "tokens written to /app/data/spotify_tokens.json"
 ```
 
-(slskd does not auto-create `downloads/incomplete` — it must pre-exist.)
+The refresh token is long-lived — you only do this once.
 
-Frontend deps:
+(macOS/Linux equivalents: see `scripts/spotify-auth-url.ps1` for the underlying docker commands; same flow without the clipboard helper.)
 
-```bash
-cd services/frontend && npm install && cd ../..
-```
-
-## Run the stack
-
-```bash
-# Builds + starts redis, postgres, api, slskd, and all 9 workers.
-# (spotify-worker stays profile=cli and does not auto-start.)
-# If Docker Desktop falls over building 11 images in parallel:
-#   COMPOSE_PARALLEL_LIMIT=1 docker compose build
-docker compose up -d --build
-
-# Frontend dev server
-cd services/frontend && npm run dev
-# Dashboard: http://localhost:5173
-```
-
-`/api` and `/ws` are proxied by Vite to `localhost:8000`.
-
-### Verify it's alive
+### 6. Verify
 
 ```bash
 curl http://localhost:8000/health
 # → {"status":"ok","redis":"ok","postgres":"ok"}
 
-docker compose ps          # 13 containers, all "running"
-docker compose logs slskd  # should show "Logged in to the Soulseek server as <you>"
+docker compose ps
+# → 14 containers, all "running (healthy)"
 ```
 
-## One-time Spotify OAuth bootstrap
+---
 
-There is no `/auth/spotify/callback` route yet, so the token is minted via the CLI. PowerShell helper scripts wrap the docker commands:
+## Usage
 
-```powershell
-# 1. Print the authorize URL
-.\scripts\spotify-auth-url.ps1
-#    → open the URL, click Agree. The browser lands on a 404 page — that's fine.
-#      Copy the whole URL from the address bar (Ctrl+L, Ctrl+C).
+### Import a playlist
 
-# 2. Exchange the code (reads it from your clipboard, strips paste artifacts)
-.\scripts\spotify-auth-paste.ps1
-#    → "tokens written to /app/data/spotify_tokens.json"
-```
+In the topbar, paste a Spotify playlist URL or ID and click **Import**. The pipeline takes it from there.
 
-The token is written to `data/spotify_tokens.json`, bind-mounted into both the api and the spotify-worker, and the refresh token is long-lived — you do this once.
-
-## Importing a playlist
-
-In the dashboard TopBar, paste a Spotify playlist URL or ID into the **Import** field and click the button. The api runs the ingestion in-process (`POST /ingest/spotify`), writes `tracks` rows, and emits `track.discovered` events. Tracks appear in the **Pending** panel within ~1s and the workers take them from there.
-
-You can also hit the endpoint directly:
-
+Or via API:
 ```bash
 curl -X POST http://localhost:8000/ingest/spotify \
   -H "Content-Type: application/json" \
   -d '{"playlist":"https://open.spotify.com/playlist/<id>"}'
 ```
 
-**Throughput tip:** on the `normal` gear the hot lane allows only 2 concurrent workers (5 compete). For a real import, set the gear to **turbo** in the TopBar — hot/cold caps go to 4/4 and the pipeline actually drains.
+### Watch it work
 
-## Using the dashboard
-
-Open `http://localhost:5173`. Two top-level views:
-
-- **Dashboard** — 5 queue panels (Pending / In progress / Review / Failed / Done), each a TanStack query re-fetched on the matching WebSocket event.
-- **Review queue** — the Tinder-style deck. Active when there's a row in `review_queue.status = 'pending'`.
-
-### Global shortcuts
-
-| Key | Action |
+| Page | What it shows |
 |---|---|
-| `r` | Jump to the review queue |
-| `Escape` | Back to the dashboard |
-| `t` | Toggle theme |
-| `?` | Toggle keyboard-shortcut help overlay |
+| **Home** | Pipeline state per bucket, top of the review queue, recent exports, failed tracks |
+| **Library** | All tracks across all playlists, filter by BPM / key / length / playlist, search artist+title |
+| **Playlist** | Per-playlist deep-dive: bucket counts, all tracks, per-track retry |
+| **Review** | Tinder-style swipe deck for ambiguous candidates (← reject, → approve, ↑ archive alternate) |
+| **Track inspector** | Click any row → candidates list, downloads, retry log, audio preview |
+| **Stats** | Worker heartbeats, status histogram, 24h export sparkline, disk reconciliation |
+| **Settings** | Live-editable thresholds, no restart needed |
+| **Logs** | Real-time event stream (WebSocket) |
 
-## Using the review UI
+### Throughput
 
-When the scoring engine can't auto-decide between candidates (confidence gap below `G_AUTO`), the track lands in the review queue. The deck shows one card at a time with cover-art placeholder, artist + title, mix type, score, codec, and a Wavesurfer waveform.
+The **gear lever** in the topbar controls concurrency:
+- `quiet` — 1 hot + 1 cold (won't saturate your machine)
+- `normal` — 3 hot + 1 cold (good baseline)
+- `turbo` — 6 hot + 2 cold (use this for big imports)
 
-### Deck shortcuts
+Workers re-read the gear on every tick — change takes effect in seconds.
 
-| Key | Action | What happens server-side |
+### Where the files end up
+
+`<EXPORT_HOST>/<playlist name>/` contains:
+- The audio files (FLAC or MP3 320), tagged with BPM + Camelot key
+- `MISSING.txt` — tracks that couldn't be downloaded (with reason)
+
+Drag the folder into Rekordbox. It reads the embedded tags directly.
+
+---
+
+## Tunable thresholds (live, via UI)
+
+The Settings page exposes these without needing a container restart:
+
+| Setting | What it does | Default |
 |---|---|---|
-| `→` | **Approve** the head candidate | Marks the row reviewed/approved, emits `candidate.scored(decision="auto")` so the download worker picks it up, advances the deck |
-| `←` | **Reject** the track | Sets `tracks.status = REJECTED`, advances the deck |
-| `↑` | **Archive alternate** | Re-queues the next-best unused candidate as a new pending review row (`reason='archived_alternate'`); if exhausted, sets `tracks.status = FAILED_REVIEW` |
-| `n` | Next card (no mutation) | Local-only — does not touch DB |
-| `p` | Previous card (no mutation) | Local-only — does not touch DB |
+| `G_AUTO` | Confidence gap to auto-approve a candidate | 25 |
+| `S_MIN` | Minimum top score to be eligible for auto/review | 60 |
+| `S_REJECT` | Top score below this → hard reject | 30 |
+| `MIN_MP3_BITRATE_KBPS` | MP3 floor; FLAC always allowed | 320 |
+| `STUCK_THRESHOLD_MINUTES` | How long a `DOWNLOADING` track can sit before the watchdog resets it | 30 |
 
-The waveform autoplays when a card mounts. Click **Show spectrogram** to render a mel-spectrogram (cached to `<MUSIC_LIBRARY_PATH>/.spectrograms/<track_id>.png`).
+---
 
-All three actions are idempotent on same-decision replay. Replaying a different decision (e.g. approving a previously-rejected row) returns HTTP 409.
+## Architecture (brief)
 
-## Tests
+- **FastAPI** gateway (`services/api`) — REST + WebSocket fan-out
+- **Postgres** for the canonical state (`tracks`, `candidates`, `downloads`, `validations`, `fingerprints`, `review_queue`, `playlists`)
+- **Redis Streams** for the inter-worker event bus + consumer groups
+- **10 worker services**, each consuming an event type and emitting the next:
+  - `normalization` → `search` → `scoring` → (`review` or `download`) → `validation-stage1` → `validation-stage2` → `metadata` → `fingerprint` → `export`
+- **React + Vite + Tailwind** frontend with TanStack Query, Zustand, Wavesurfer.js
+- **slskd** as a containerised Soulseek bridge
+- **librosa** for BPM + key detection (post-download)
+- **mutagen** for ID3/Vorbis tag embedding
 
-```bash
-pytest                          # all Python tests
-pytest services/scoring-worker  # one service
-cd services/frontend && npm test
-```
+See `ARCHITECTURE.md`, `WORKER_CONTRACTS.md`, `DATABASE_SCHEMA.md`, `EVENT_SCHEMAS.md`, and `DOMAIN_RULES.md` for the full design contracts.
+
+---
 
 ## Repo layout
 
 ```
 services/
-  api/                  FastAPI + WebSocket gateway + REST routes
-                        (system, tracks, review, spectrogram, ingest)
-  frontend/             React 18 + Vite + Tailwind + TanStack Query
-                        (dashboard + playlist importer + Tinder review UI)
-  spotify-worker/       OAuth CLI + playlist sync (profile=cli, not auto-started)
-  normalization-worker/ Deterministic title/artist normalization + mix detection
+  api/                  FastAPI gateway + REST + WebSocket
+  frontend/             React + Vite + Tailwind UI
+  spotify-worker/       OAuth CLI (profile=cli, not auto-started)
+  normalization-worker/ Title/artist normalisation + mix detection
   search-worker/        slskd query fanout + result cache + dedup
   scoring-worker/       Score + confidence-gap routing
-  download-worker/      slskd transfer + SHA-256 + per-gear semaphore
-  validation-worker/    Stage 1 (cheap) + Stage 2 (deep) audio validation
-  metadata-worker/      librosa BPM/key, Wavesurfer peaks, mutagen tag embed
+  download-worker/      slskd transfer + SHA-256 + stuck-download watchdog
+  validation-worker/    Stage 1 (cheap) + Stage 2 (full spectrogram)
+  metadata-worker/      librosa BPM/Key + waveform + mutagen tagging
   fingerprint-worker/   Chromaprint dedup + archive losers
-  export-worker/        Rekordbox-ready copy to EXPORT_PATH
+  export-worker/        Per-playlist folder copy + MISSING.txt
 
-shared/                 Pure libraries: scoring, normalization, dedup, audio_io,
-                        validation, library, queue, worker, config, spotify_ingest
+shared/                 Pure libraries reused across services:
+                        scoring, normalization, dedup, audio_io, validation,
+                        library, queue, worker, config, spotify_ingest
 
 scripts/                spotify-auth-*.ps1 — OAuth bootstrap helpers
-prompts/build/          The 11 chain prompts that produce this codebase
+prompts/build/          The 11 chain prompts that produced this codebase
 docs/                   Source brainstorms + history
 ```
 
-## What's left
+---
 
-1. **Verify the back half of the pipeline.** Front half is proven; nothing has been confirmed past `score` yet. Set the gear to turbo, run an import, and watch download → validation → metadata → fingerprint → export. These workers touch real audio files for the first time and may surface bugs.
-2. **`/auth/spotify/callback` route on the api** — would replace the CLI OAuth bootstrap with a browser flow.
-3. **Robust gear-counter recovery** — `system:lane:{hot,cold}:active` can leak a slot if a worker is killed mid-tick. A startup reset or key TTL would fix it; currently it's a manual `redis-cli DEL`.
+## Tests
 
-### Known deferred items (post-V1 polish)
+```bash
+# All Python tests
+pytest
 
-- **Space-bar play/pause** in the review UI is not wired. 3-line `useShortcut` follow-up.
-- **Multi-browser WS sync on approve/reject** — TanStack invalidation only fires in the browser that submitted the mutation. Single-user V1 doesn't need it.
-- **Sentinel `UUID(int=0)`** is surfaced for `ReviewItem.candidate.id` when a `review_queue` row has no `candidate_id`. Frontend should guard before navigating to per-candidate routes.
-- **Concurrent cache-miss double-render** on the spectrogram endpoint — a per-track `asyncio.Lock` closes the window.
-- **11 Postgres-roundtrip test errors** in `db/tests/test_roundtrip.py` require a live Postgres — pre-existing infrastructure failures, not regressions.
+# One service
+pytest services/scoring-worker
 
-## Frozen docs — do not edit casually
+# Frontend
+cd services/frontend && npm test
+```
 
-`MASTER_SPEC.md`, `ARCHITECTURE.md`, `DOMAIN_RULES.md`, `EVENT_SCHEMAS.md`, `DATABASE_SCHEMA.md`, `WORKER_CONTRACTS.md`, `CONTEXT_COMPRESSION.md`, `CLAUDE_RULES.md` all have `status: frozen` frontmatter. Changes require an `arch-revision:` commit; see `CLAUDE.md`.
+~150 tests covering scoring, normalization, validation, ingest, retry, runtime config, audio features, stuck-download sweeper, route handlers, and frontend components.
 
-> **Pending revision:** `WORKER_CONTRACTS.md` still describes the old `BaseWorker` tick order (acquire gear slot → read). The V1-integration pass changed `shared/worker/base.py` to read-then-acquire (idle workers no longer hold a slot while blocked on an empty stream). This warrants an `arch-revision:` to `WORKER_CONTRACTS.md`.
+Some integration tests need a local Postgres at `localhost:5432` (e.g. for the worker round-trip suites); they skip if not reachable.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely fix |
+|---|---|
+| `curl health` returns nothing | `docker compose ps` — check the api container is healthy. First boot takes ~30 s for the migration to run. |
+| `slskd` won't log in | Check `SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD` in `.env`. Soulseek bans for repeated failed logins — use the actual Soulseek client once to confirm the credentials work. |
+| Many tracks land in `failed_review` | Spotify-only releases or niche tracks often don't exist on Soulseek in DJ-grade quality. Check the track inspector — if zero candidates, it's a real miss. |
+| Stuck on "downloading" forever | The watchdog should reset it within 30 min. Or click **Retry** in the UI to force it. |
+| Cover art doesn't show | Spotify rate-limit. Resolved URLs cache 7 days in Redis — should clear up quickly. |
+| BPM/Key showing `—` in the table | Track hasn't been through metadata-worker yet (only `exported` tracks have them). Or run **Backfill features** on the playlist page. |
+
+---
+
+## License
+
+MIT for the code. Music ownership and use is your responsibility.
+
+---
+
+## Acknowledgements
+
+- [slskd](https://github.com/slskd/slskd) — the Soulseek headless daemon
+- [librosa](https://librosa.org/) — audio analysis
+- [Wavesurfer.js](https://wavesurfer-js.org/) — in-browser waveform rendering
+- [mutagen](https://mutagen.readthedocs.io/) — tag I/O
+- [FastAPI](https://fastapi.tiangolo.com/), [React](https://react.dev/), [TanStack Query](https://tanstack.com/query)
+- The Camelot wheel — invented by Mark Davis (Mixed In Key) for harmonic mixing
