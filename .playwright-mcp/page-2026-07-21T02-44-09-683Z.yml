@@ -1,0 +1,900 @@
+- generic [ref=f3e3]:
+  - banner [ref=f3e4]:
+    - generic [ref=f3e5]:
+      - button "dj-tool" [ref=f3e6] [cursor=pointer]
+      - generic [ref=f3e11]:
+        - generic [ref=f3e12]: ▸
+        - generic [ref=f3e13]: Playlist
+    - generic [ref=f3e14]:
+      - generic [ref=f3e16]:
+        - textbox "Spotify playlist URL or id" [ref=f3e17]:
+          - /placeholder: Drop Spotify playlist URL…
+        - button "Import playlist" [disabled] [ref=f3e18]: Import
+      - generic [ref=f3e23]: live
+      - generic [ref=f3e27]:
+        - generic [ref=f3e28]: Gear
+        - group "Concurrency gear" [ref=f3e29]:
+          - button "quiet" [ref=f3e31] [cursor=pointer]
+          - button "normal" [ref=f3e32] [cursor=pointer]
+          - button "turbo" [pressed] [ref=f3e33] [cursor=pointer]
+  - generic [ref=f3e34]:
+    - complementary [ref=f3e35]:
+      - navigation "Primary" [ref=f3e37]:
+        - button "Home h" [ref=f3e38] [cursor=pointer]:
+          - generic [ref=f3e41]: Home
+          - generic [ref=f3e42]: h
+        - button "Library l" [ref=f3e43] [cursor=pointer]:
+          - generic [ref=f3e48]: Library
+          - generic [ref=f3e49]: l
+        - button "Review r" [ref=f3e50] [cursor=pointer]:
+          - generic [ref=f3e53]: Review
+          - generic [ref=f3e54]: r
+        - button "Stats" [ref=f3e55] [cursor=pointer]
+        - button "Logs g" [ref=f3e59] [cursor=pointer]:
+          - generic [ref=f3e62]: Logs
+          - generic [ref=f3e63]: g
+        - button "Settings s" [ref=f3e64] [cursor=pointer]:
+          - generic [ref=f3e68]: Settings
+          - generic [ref=f3e69]: s
+      - generic [ref=f3e70]:
+        - generic [ref=f3e71]: Buckets
+        - navigation "Buckets" [ref=f3e75]:
+          - button "Pending 13" [ref=f3e165] [cursor=pointer]:
+            - generic [ref=f3e77]: Pending
+            - generic [ref=f3e80]: "13"
+          - button "In progress 31" [ref=f3e166] [cursor=pointer]:
+            - generic [ref=f3e82]: In progress
+            - generic [ref=f3e85]: "31"
+          - button "Review 0" [ref=f3e86] [cursor=pointer]:
+            - generic [ref=f3e87]: Review
+            - generic [ref=f3e90]: "0"
+          - button "Failed 170" [ref=f3e167] [cursor=pointer]:
+            - generic [ref=f3e92]: Failed
+            - generic [ref=f3e95]: "170"
+          - button "Done 269" [ref=f3e168] [cursor=pointer]:
+            - generic [ref=f3e97]: Done
+            - generic [ref=f3e100]: "269"
+      - generic [ref=f3e101]:
+        - generic [ref=f3e102]: Playlists
+        - navigation "Playlists" [ref=f3e169]:
+          - button "Raise Your Weapon 32/111" [ref=f3e170] [cursor=pointer]:
+            - generic [ref=f3e171]: Raise Your Weapon
+            - generic [ref=f3e172]: 32/111
+          - button "Night drives 132/248" [ref=f3e173] [cursor=pointer]:
+            - generic [ref=f3e174]: Night drives
+            - generic [ref=f3e175]: 132/248
+          - button "Meaby set? 18/22" [ref=f3e176] [cursor=pointer]:
+            - generic [ref=f3e177]: Meaby set?
+            - generic [ref=f3e178]: 18/22
+          - button "Fyx set 56/71" [ref=f3e179] [cursor=pointer]:
+            - generic [ref=f3e180]: Fyx set
+            - generic [ref=f3e181]: 56/71
+          - button "Toter Schmetterling 10/10" [ref=f3e182] [cursor=pointer]:
+            - generic [ref=f3e183]: Toter Schmetterling
+            - generic [ref=f3e184]: 10/10
+          - button "EXTENDED PLAYLIST FOR DJs 🔥🎧 21/21" [ref=f3e185] [cursor=pointer]:
+            - generic [ref=f3e186]: EXTENDED PLAYLIST FOR DJs 🔥🎧
+            - generic [ref=f3e187]: 21/21
+    - main [ref=f3e108]:
+      - generic [ref=f3e717]:
+        - button "← Home" [ref=f3e718] [cursor=pointer]
+        - generic [ref=f3e719]:
+          - generic [ref=f3e720]: Playlist · 48p9uDNAGYUm…
+          - heading "Raise Your Weapon" [level=1] [ref=f3e725]
+          - paragraph [ref=f3e726]: 111 total · 32 exported · 56 failed · 13 in progress
+          - generic [ref=f3e727]:
+            - button "Pending 10" [ref=f3e728] [cursor=pointer]:
+              - generic [ref=f3e729]: Pending
+              - generic [ref=f3e732]: "10"
+            - button "In progress 13" [ref=f3e733] [cursor=pointer]:
+              - generic [ref=f3e734]: In progress
+              - generic [ref=f3e737]: "13"
+            - button "Review 0" [ref=f3e738] [cursor=pointer]:
+              - generic [ref=f3e739]: Review
+              - generic [ref=f3e742]: "0"
+            - button "Failed 56" [active] [ref=f3e743] [cursor=pointer]:
+              - generic [ref=f3e744]: Failed
+              - generic [ref=f3e747]: "56"
+            - button "Done 32" [ref=f3e748] [cursor=pointer]:
+              - generic [ref=f3e749]: Done
+              - generic [ref=f3e752]: "32"
+        - generic [ref=f3e753]:
+          - generic [ref=f3e754]:
+            - generic [ref=f3e755]: BPM
+            - generic [ref=f3e756]:
+              - spinbutton "BPM –" [ref=f3e757]
+              - generic [ref=f3e758]: –
+              - spinbutton "max" [ref=f3e759]
+          - generic [ref=f3e760]:
+            - generic [ref=f3e761]: Key
+            - combobox "Key" [ref=f3e763]:
+              - option "Any" [selected]
+              - option "1A"
+              - option "1B"
+              - option "2A"
+              - option "2B"
+              - option "3A"
+              - option "3B"
+              - option "4A"
+              - option "4B"
+              - option "5A"
+              - option "5B"
+              - option "6A"
+              - option "6B"
+              - option "7A"
+              - option "7B"
+              - option "8A"
+              - option "8B"
+              - option "9A"
+              - option "9B"
+              - option "10A"
+              - option "10B"
+              - option "11A"
+              - option "11B"
+              - option "12A"
+              - option "12B"
+          - generic [ref=f3e764]:
+            - generic [ref=f3e765]: Length (s)
+            - generic [ref=f3e766]:
+              - spinbutton "Length (s) –" [ref=f3e767]
+              - generic [ref=f3e768]: –
+              - spinbutton "max" [ref=f3e769]
+          - generic [ref=f3e770]:
+            - generic [ref=f3e771]: Sort
+            - generic [ref=f3e772]:
+              - combobox "Sort ↓" [ref=f3e773]:
+                - option "Default" [selected]
+                - option "Recently added"
+                - option "BPM"
+                - option "Key"
+                - option "Length"
+                - option "Artist"
+                - option "Title"
+              - button "↓" [disabled] [ref=f3e774]
+        - generic [ref=f3e775]:
+          - generic [ref=f3e776]:
+            - heading "Failed · 56" [level=2] [ref=f3e1244]
+            - generic [ref=f3e782]:
+              - button "Retry all failed" [ref=f3e1245] [cursor=pointer]
+              - generic [ref=f3e783]: Click a row to open the inspector
+          - table [ref=f3e1250]:
+            - rowgroup [ref=f3e1251]:
+              - row [ref=f3e1252]:
+                - columnheader [ref=f3e1253]
+                - columnheader "BPM · KEY" [ref=f3e1254]
+                - columnheader "ARTIST" [ref=f3e1255]
+                - columnheader "TITLE" [ref=f3e1256]
+                - columnheader "TIME" [ref=f3e1257]
+                - columnheader "STATUS" [ref=f3e1258]
+                - columnheader "ADDED" [ref=f3e1259]
+                - columnheader "ACTION" [ref=f3e1260]
+            - rowgroup [ref=f3e1261]:
+              - row [ref=f3e1262] [cursor=pointer]:
+                - cell [ref=f3e1263]:
+                  - generic [ref=f3e1264]:
+                    - generic [ref=f3e1265]: KD
+                    - img "Cover art for Kaskade, deadmau5, SOFI TUKKER, Kx5" [ref=f3e1266]
+                - cell "—·—" [ref=f3e1267]
+                - cell "Kaskade, deadmau5, SOFI TUKKER, Kx5" [ref=f3e1268]
+                - cell "Sacrifice" [ref=f3e1269]
+                - cell "4:39" [ref=f3e1270]
+                - cell "failed review" [ref=f3e1271]
+                - cell "2d" [ref=f3e1275]
+                - cell [ref=f3e1276]:
+                  - button "Retry" [ref=f3e1277]
+              - row [ref=f3e1282] [cursor=pointer]:
+                - cell [ref=f3e1283]:
+                  - generic [ref=f3e1284]:
+                    - generic [ref=f3e1285]: KW
+                    - img "Cover art for Kanye West" [ref=f3e1286]
+                - cell "—·—" [ref=f3e1287]
+                - cell "Kanye West" [ref=f3e1288]
+                - cell "POWER" [ref=f3e1289]
+                - cell "4:52" [ref=f3e1290]
+                - cell "failed review" [ref=f3e1291]
+                - cell "2d" [ref=f3e1295]
+                - cell [ref=f3e1296]:
+                  - button "Retry" [ref=f3e1297]
+              - row [ref=f3e1302] [cursor=pointer]:
+                - cell [ref=f3e1303]:
+                  - generic [ref=f3e1304]:
+                    - generic [ref=f3e1305]: PN
+                    - img "Cover art for Pupa Nas T, SHUFFA, Denise Belfon" [ref=f3e1306]
+                - cell "—·—" [ref=f3e1307]
+                - cell "Pupa Nas T, SHUFFA, Denise Belfon" [ref=f3e1308]
+                - cell "Work Dub" [ref=f3e1309]
+                - cell "3:10" [ref=f3e1310]
+                - cell "failed review" [ref=f3e1311]
+                - cell "2d" [ref=f3e1315]
+                - cell [ref=f3e1316]:
+                  - button "Retry" [ref=f3e1317]
+              - row [ref=f3e1322] [cursor=pointer]:
+                - cell [ref=f3e1323]:
+                  - generic [ref=f3e1324]:
+                    - generic [ref=f3e1325]: EN
+                    - img "Cover art for enfan" [ref=f3e1326]
+                - cell "—·—" [ref=f3e1327]
+                - cell "enfan" [ref=f3e1328]
+                - cell "FUCK 3MMC" [ref=f3e1329]
+                - cell "2:38" [ref=f3e1330]
+                - cell "failed review" [ref=f3e1331]
+                - cell "2d" [ref=f3e1335]
+                - cell [ref=f3e1336]:
+                  - button "Retry" [ref=f3e1337]
+              - row [ref=f3e1342] [cursor=pointer]:
+                - cell [ref=f3e1343]:
+                  - generic [ref=f3e1344]:
+                    - generic [ref=f3e1345]: CA
+                    - img "Cover art for Cloonee, Andruss" [ref=f3e1346]
+                - cell "—·—" [ref=f3e1347]
+                - cell "Cloonee, Andruss" [ref=f3e1348]
+                - cell "Pegao" [ref=f3e1349]
+                - cell "3:38" [ref=f3e1350]
+                - cell "failed review" [ref=f3e1351]
+                - cell "2d" [ref=f3e1355]
+                - cell [ref=f3e1356]:
+                  - button "Retry" [ref=f3e1357]
+              - row [ref=f3e1362] [cursor=pointer]:
+                - cell [ref=f3e1363]:
+                  - generic [ref=f3e1364]:
+                    - generic [ref=f3e1365]: WS
+                    - img "Cover art for What So Not, Oliver Tree, Killer Mike" [ref=f3e1366]
+                - cell "—·—" [ref=f3e1367]
+                - cell "What So Not, Oliver Tree, Killer Mike" [ref=f3e1368]
+                - cell "Mr Regular" [ref=f3e1369]
+                - cell "2:54" [ref=f3e1370]
+                - cell "failed review" [ref=f3e1371]
+                - cell "2d" [ref=f3e1375]
+                - cell [ref=f3e1376]:
+                  - button "Retry" [ref=f3e1377]
+              - row [ref=f3e1382] [cursor=pointer]:
+                - cell [ref=f3e1383]:
+                  - generic [ref=f3e1384]:
+                    - generic [ref=f3e1385]: CE
+                    - img "Cover art for CamelPhat, Elderbrook" [ref=f3e1386]
+                - cell "—·—" [ref=f3e1387]
+                - cell "CamelPhat, Elderbrook" [ref=f3e1388]
+                - cell "Cola" [ref=f3e1389]
+                - cell "3:43" [ref=f3e1390]
+                - cell "failed review" [ref=f3e1391]
+                - cell "2d" [ref=f3e1395]
+                - cell [ref=f3e1396]:
+                  - button "Retry" [ref=f3e1397]
+              - row [ref=f3e1402] [cursor=pointer]:
+                - cell [ref=f3e1403]:
+                  - generic [ref=f3e1404]:
+                    - generic [ref=f3e1405]: FS
+                    - img "Cover art for Froukje, S10, LAMMER" [ref=f3e1406]
+                - cell "—·—" [ref=f3e1407]
+                - cell "Froukje, S10, LAMMER" [ref=f3e1408]
+                - cell "Ik Haat Hem Voor Jou - LAMMER Remix" [ref=f3e1409]
+                - cell "4:21" [ref=f3e1410]
+                - cell "failed review" [ref=f3e1411]
+                - cell "2d" [ref=f3e1415]
+                - cell [ref=f3e1416]:
+                  - button "Retry" [ref=f3e1417]
+              - row [ref=f3e1422] [cursor=pointer]:
+                - cell [ref=f3e1423]:
+                  - generic [ref=f3e1424]:
+                    - generic [ref=f3e1425]: SH
+                    - img "Cover art for SHVDZ" [ref=f3e1426]
+                - cell "—·—" [ref=f3e1427]
+                - cell "SHVDZ" [ref=f3e1428]
+                - cell "Go With The Flow" [ref=f3e1429]
+                - cell "3:07" [ref=f3e1430]
+                - cell "failed review" [ref=f3e1431]
+                - cell "2d" [ref=f3e1435]
+                - cell [ref=f3e1436]:
+                  - button "Retry" [ref=f3e1437]
+              - row [ref=f3e1442] [cursor=pointer]:
+                - cell [ref=f3e1443]:
+                  - generic [ref=f3e1444]:
+                    - generic [ref=f3e1445]: FA
+                    - img "Cover art for Fred again.., Skrillex, Four Tet" [ref=f3e1446]
+                - cell "—·—" [ref=f3e1447]
+                - cell "Fred again.., Skrillex, Four Tet" [ref=f3e1448]
+                - cell "Baby again.." [ref=f3e1449]
+                - cell "5:19" [ref=f3e1450]
+                - cell "failed review" [ref=f3e1451]
+                - cell "2d" [ref=f3e1455]
+                - cell [ref=f3e1456]:
+                  - button "Retry" [ref=f3e1457]
+              - row [ref=f3e1462] [cursor=pointer]:
+                - cell [ref=f3e1463]:
+                  - generic [ref=f3e1464]:
+                    - generic [ref=f3e1465]: XR
+                    - img "Cover art for XRTN" [ref=f3e1466]
+                - cell "—·—" [ref=f3e1467]
+                - cell "XRTN" [ref=f3e1468]
+                - cell "Always Knew This" [ref=f3e1469]
+                - cell "3:57" [ref=f3e1470]
+                - cell "failed review" [ref=f3e1471]
+                - cell "2d" [ref=f3e1475]
+                - cell [ref=f3e1476]:
+                  - button "Retry" [ref=f3e1477]
+              - row [ref=f3e1482] [cursor=pointer]:
+                - cell [ref=f3e1483]:
+                  - generic [ref=f3e1484]:
+                    - generic [ref=f3e1485]: GT
+                    - img "Cover art for Gorillaz, Tame Impala, Dom Dolla, Bootie Brown" [ref=f3e1486]
+                - cell "—·—" [ref=f3e1487]
+                - cell "Gorillaz, Tame Impala, Dom Dolla, Bootie Brown" [ref=f3e1488]
+                - cell "New Gold (feat. Tame Impala and Bootie Brown) - Dom Dolla Remix" [ref=f3e1489]
+                - cell "4:34" [ref=f3e1490]
+                - cell "failed review" [ref=f3e1491]
+                - cell "2d" [ref=f3e1495]
+                - cell [ref=f3e1496]:
+                  - button "Retry" [ref=f3e1497]
+              - row [ref=f3e1502] [cursor=pointer]:
+                - cell [ref=f3e1503]:
+                  - generic [ref=f3e1504]:
+                    - generic [ref=f3e1505]: AR
+                    - img "Cover art for A$AP Rocky" [ref=f3e1506]
+                - cell "—·—" [ref=f3e1507]
+                - cell "A$AP Rocky" [ref=f3e1508]
+                - cell "Sundress" [ref=f3e1509]
+                - cell "2:38" [ref=f3e1510]
+                - cell "failed review" [ref=f3e1511]
+                - cell "2d" [ref=f3e1515]
+                - cell [ref=f3e1516]:
+                  - button "Retry" [ref=f3e1517]
+              - row [ref=f3e1522] [cursor=pointer]:
+                - cell [ref=f3e1523]:
+                  - generic [ref=f3e1524]:
+                    - generic [ref=f3e1525]: OT
+                    - img "Cover art for Oliver Tree, Ty Dolla $ign" [ref=f3e1526]
+                - cell "—·—" [ref=f3e1527]
+                - cell "Oliver Tree, Ty Dolla $ign" [ref=f3e1528]
+                - cell "Life Goes On (feat. Ty Dolla $ign)" [ref=f3e1529]
+                - cell "2:41" [ref=f3e1530]
+                - cell "failed review" [ref=f3e1531]
+                - cell "2d" [ref=f3e1535]
+                - cell [ref=f3e1536]:
+                  - button "Retry" [ref=f3e1537]
+              - row [ref=f3e1542] [cursor=pointer]:
+                - cell [ref=f3e1543]:
+                  - generic [ref=f3e1544]:
+                    - generic [ref=f3e1545]: LK
+                    - img "Cover art for Lisa Korver" [ref=f3e1546]
+                - cell "—·—" [ref=f3e1547]
+                - cell "Lisa Korver" [ref=f3e1548]
+                - cell "Focal" [ref=f3e1549]
+                - cell "3:11" [ref=f3e1550]
+                - cell "failed review" [ref=f3e1551]
+                - cell "2d" [ref=f3e1555]
+                - cell [ref=f3e1556]:
+                  - button "Retry" [ref=f3e1557]
+              - row [ref=f3e1562] [cursor=pointer]:
+                - cell [ref=f3e1563]:
+                  - generic [ref=f3e1564]:
+                    - generic [ref=f3e1565]: GS
+                    - img "Cover art for Garcia Sauvage" [ref=f3e1566]
+                - cell "—·—" [ref=f3e1567]
+                - cell "Garcia Sauvage" [ref=f3e1568]
+                - cell "One More Time" [ref=f3e1569]
+                - cell "5:40" [ref=f3e1570]
+                - cell "failed review" [ref=f3e1571]
+                - cell "2d" [ref=f3e1575]
+                - cell [ref=f3e1576]:
+                  - button "Retry" [ref=f3e1577]
+              - row [ref=f3e1582] [cursor=pointer]:
+                - cell [ref=f3e1583]:
+                  - generic [ref=f3e1584]:
+                    - generic [ref=f3e1585]: JE
+                    - img "Cover art for Juul Exler" [ref=f3e1586]
+                - cell "—·—" [ref=f3e1587]
+                - cell "Juul Exler" [ref=f3e1588]
+                - cell "Crystalize" [ref=f3e1589]
+                - cell "3:27" [ref=f3e1590]
+                - cell "failed review" [ref=f3e1591]
+                - cell "2d" [ref=f3e1595]
+                - cell [ref=f3e1596]:
+                  - button "Retry" [ref=f3e1597]
+              - row [ref=f3e1602] [cursor=pointer]:
+                - cell [ref=f3e1603]:
+                  - generic [ref=f3e1604]:
+                    - generic [ref=f3e1605]: TR
+                    - img "Cover art for TRIPTYKH" [ref=f3e1606]
+                - cell "—·—" [ref=f3e1607]
+                - cell "TRIPTYKH" [ref=f3e1608]
+                - cell "Anomaly" [ref=f3e1609]
+                - cell "5:54" [ref=f3e1610]
+                - cell "failed review" [ref=f3e1611]
+                - cell "2d" [ref=f3e1615]
+                - cell [ref=f3e1616]:
+                  - button "Retry" [ref=f3e1617]
+              - row [ref=f3e1622] [cursor=pointer]:
+                - cell [ref=f3e1623]:
+                  - generic [ref=f3e1624]:
+                    - generic [ref=f3e1625]: KK
+                    - img "Cover art for KARMÅ, K1TTEN" [ref=f3e1626]
+                - cell "—·—" [ref=f3e1627]
+                - cell "KARMÅ, K1TTEN" [ref=f3e1628]
+                - cell "PERFECT ANGEL BB" [ref=f3e1629]
+                - cell "3:25" [ref=f3e1630]
+                - cell "failed review" [ref=f3e1631]
+                - cell "2d" [ref=f3e1635]
+                - cell [ref=f3e1636]:
+                  - button "Retry" [ref=f3e1637]
+              - row [ref=f3e1642] [cursor=pointer]:
+                - cell [ref=f3e1643]:
+                  - generic [ref=f3e1644]:
+                    - generic [ref=f3e1645]: DI
+                    - img "Cover art for Diøn" [ref=f3e1646]
+                - cell "—·—" [ref=f3e1647]
+                - cell "Diøn" [ref=f3e1648]
+                - cell "Taka Tribe" [ref=f3e1649]
+                - cell "2:54" [ref=f3e1650]
+                - cell "failed review" [ref=f3e1651]
+                - cell "2d" [ref=f3e1655]
+                - cell [ref=f3e1656]:
+                  - button "Retry" [ref=f3e1657]
+              - row [ref=f3e1662] [cursor=pointer]:
+                - cell [ref=f3e1663]:
+                  - generic [ref=f3e1664]:
+                    - generic [ref=f3e1665]: DR
+                    - img "Cover art for Dr.Sound" [ref=f3e1666]
+                - cell "—·—" [ref=f3e1667]
+                - cell "Dr.Sound" [ref=f3e1668]
+                - cell "Red Rave" [ref=f3e1669]
+                - cell "5:45" [ref=f3e1670]
+                - cell "rejected" [ref=f3e1671]
+                - cell "2d" [ref=f3e1675]
+                - cell [ref=f3e1676]:
+                  - button "Retry" [ref=f3e1677]
+              - row [ref=f3e1682] [cursor=pointer]:
+                - cell [ref=f3e1683]:
+                  - generic [ref=f3e1684]:
+                    - generic [ref=f3e1685]: HO
+                    - img "Cover art for HOF" [ref=f3e1686]
+                - cell "—·—" [ref=f3e1687]
+                - cell "HOF" [ref=f3e1688]
+                - cell "Tiger Claw" [ref=f3e1689]
+                - cell "3:37" [ref=f3e1690]
+                - cell "failed review" [ref=f3e1691]
+                - cell "2d" [ref=f3e1695]
+                - cell [ref=f3e1696]:
+                  - button "Retry" [ref=f3e1697]
+              - row [ref=f3e1702] [cursor=pointer]:
+                - cell [ref=f3e1703]:
+                  - generic [ref=f3e1704]:
+                    - generic [ref=f3e1705]: RI
+                    - img "Cover art for RIVER" [ref=f3e1706]
+                - cell "—·—" [ref=f3e1707]
+                - cell "RIVER" [ref=f3e1708]
+                - cell "All Day, All Night" [ref=f3e1709]
+                - cell "3:40" [ref=f3e1710]
+                - cell "failed review" [ref=f3e1711]
+                - cell "2d" [ref=f3e1715]
+                - cell [ref=f3e1716]:
+                  - button "Retry" [ref=f3e1717]
+              - row [ref=f3e1722] [cursor=pointer]:
+                - cell [ref=f3e1723]:
+                  - generic [ref=f3e1724]:
+                    - generic [ref=f3e1725]: PW
+                    - img "Cover art for Patrik Widmer" [ref=f3e1726]
+                - cell "—·—" [ref=f3e1727]
+                - cell "Patrik Widmer" [ref=f3e1728]
+                - cell "You Are Mine" [ref=f3e1729]
+                - cell "3:06" [ref=f3e1730]
+                - cell "failed review" [ref=f3e1731]
+                - cell "2d" [ref=f3e1735]
+                - cell [ref=f3e1736]:
+                  - button "Retry" [ref=f3e1737]
+              - row [ref=f3e1742] [cursor=pointer]:
+                - cell [ref=f3e1743]:
+                  - generic [ref=f3e1744]:
+                    - generic [ref=f3e1745]: VD
+                    - img "Cover art for Viper Diva" [ref=f3e1746]
+                - cell "—·—" [ref=f3e1747]
+                - cell "Viper Diva" [ref=f3e1748]
+                - cell "Born To Be Slytherin - Tbilisi Mix" [ref=f3e1749]
+                - cell "6:37" [ref=f3e1750]
+                - cell "failed review" [ref=f3e1751]
+                - cell "2d" [ref=f3e1755]
+                - cell [ref=f3e1756]:
+                  - button "Retry" [ref=f3e1757]
+              - row [ref=f3e1762] [cursor=pointer]:
+                - cell [ref=f3e1763]:
+                  - generic [ref=f3e1764]:
+                    - generic [ref=f3e1765]: NT
+                    - img "Cover art for NTBR" [ref=f3e1766]
+                - cell "—·—" [ref=f3e1767]
+                - cell "NTBR" [ref=f3e1768]
+                - cell "Himiko" [ref=f3e1769]
+                - cell "5:02" [ref=f3e1770]
+                - cell "failed review" [ref=f3e1771]
+                - cell "2d" [ref=f3e1775]
+                - cell [ref=f3e1776]:
+                  - button "Retry" [ref=f3e1777]
+              - row [ref=f3e1782] [cursor=pointer]:
+                - cell [ref=f3e1783]:
+                  - generic [ref=f3e1784]:
+                    - generic [ref=f3e1785]: AP
+                    - img "Cover art for André Pillar" [ref=f3e1786]
+                - cell "—·—" [ref=f3e1787]
+                - cell "André Pillar" [ref=f3e1788]
+                - cell "Acid Is My Therapy" [ref=f3e1789]
+                - cell "3:49" [ref=f3e1790]
+                - cell "failed review" [ref=f3e1791]
+                - cell "2d" [ref=f3e1795]
+                - cell [ref=f3e1796]:
+                  - button "Retry" [ref=f3e1797]
+              - row [ref=f3e1802] [cursor=pointer]:
+                - cell [ref=f3e1803]:
+                  - generic [ref=f3e1804]:
+                    - generic [ref=f3e1805]: FO
+                    - img "Cover art for Format:B" [ref=f3e1806]
+                - cell "—·—" [ref=f3e1807]
+                - cell "Format:B" [ref=f3e1808]
+                - cell "Wrong Feels Right" [ref=f3e1809]
+                - cell "2:35" [ref=f3e1810]
+                - cell "failed review" [ref=f3e1811]
+                - cell "2d" [ref=f3e1815]
+                - cell [ref=f3e1816]:
+                  - button "Retry" [ref=f3e1817]
+              - row [ref=f3e1822] [cursor=pointer]:
+                - cell [ref=f3e1823]:
+                  - generic [ref=f3e1824]:
+                    - generic [ref=f3e1825]: JK
+                    - img "Cover art for Jewel Kid" [ref=f3e1826]
+                - cell "—·—" [ref=f3e1827]
+                - cell "Jewel Kid" [ref=f3e1828]
+                - cell "The House of God" [ref=f3e1829]
+                - cell "2:41" [ref=f3e1830]
+                - cell "failed review" [ref=f3e1831]
+                - cell "2d" [ref=f3e1835]
+                - cell [ref=f3e1836]:
+                  - button "Retry" [ref=f3e1837]
+              - row [ref=f3e1842] [cursor=pointer]:
+                - cell [ref=f3e1843]:
+                  - generic [ref=f3e1844]:
+                    - generic [ref=f3e1845]: CP
+                    - img "Cover art for Cuartero, Paco Osuna" [ref=f3e1846]
+                - cell "—·—" [ref=f3e1847]
+                - cell "Cuartero, Paco Osuna" [ref=f3e1848]
+                - cell "Wavy Distance - Paco Osuna Remix" [ref=f3e1849]
+                - cell "7:15" [ref=f3e1850]
+                - cell "failed review" [ref=f3e1851]
+                - cell "2d" [ref=f3e1855]
+                - cell [ref=f3e1856]:
+                  - button "Retry" [ref=f3e1857]
+              - row [ref=f3e1862] [cursor=pointer]:
+                - cell [ref=f3e1863]:
+                  - generic [ref=f3e1864]:
+                    - generic [ref=f3e1865]: GU
+                    - img "Cover art for Guz" [ref=f3e1866]
+                - cell "—·—" [ref=f3e1867]
+                - cell "Guz" [ref=f3e1868]
+                - cell "Spaced Out" [ref=f3e1869]
+                - cell "2:43" [ref=f3e1870]
+                - cell "failed review" [ref=f3e1871]
+                - cell "2d" [ref=f3e1875]
+                - cell [ref=f3e1876]:
+                  - button "Retry" [ref=f3e1877]
+              - row [ref=f3e1882] [cursor=pointer]:
+                - cell [ref=f3e1883]:
+                  - generic [ref=f3e1884]:
+                    - generic [ref=f3e1885]: A(
+                    - img "Cover art for ADR (UK)" [ref=f3e1886]
+                - cell "—·—" [ref=f3e1887]
+                - cell "ADR (UK)" [ref=f3e1888]
+                - cell "Is It You (Or Is It Me)" [ref=f3e1889]
+                - cell "3:25" [ref=f3e1890]
+                - cell "failed review" [ref=f3e1891]
+                - cell "2d" [ref=f3e1895]
+                - cell [ref=f3e1896]:
+                  - button "Retry" [ref=f3e1897]
+              - row [ref=f3e1902] [cursor=pointer]:
+                - cell [ref=f3e1903]:
+                  - generic [ref=f3e1904]:
+                    - generic [ref=f3e1905]: ES
+                    - img "Cover art for Eskha" [ref=f3e1906]
+                - cell "—·—" [ref=f3e1907]
+                - cell "Eskha" [ref=f3e1908]
+                - cell "Erotic Business" [ref=f3e1909]
+                - cell "6:06" [ref=f3e1910]
+                - cell "failed review" [ref=f3e1911]
+                - cell "2d" [ref=f3e1915]
+                - cell [ref=f3e1916]:
+                  - button "Retry" [ref=f3e1917]
+              - row [ref=f3e1922] [cursor=pointer]:
+                - cell [ref=f3e1923]:
+                  - generic [ref=f3e1924]:
+                    - generic [ref=f3e1925]: FM
+                    - img "Cover art for Fab Massimo" [ref=f3e1926]
+                - cell "—·—" [ref=f3e1927]
+                - cell "Fab Massimo" [ref=f3e1928]
+                - cell "MY MAN" [ref=f3e1929]
+                - cell "3:49" [ref=f3e1930]
+                - cell "failed review" [ref=f3e1931]
+                - cell "2d" [ref=f3e1935]
+                - cell [ref=f3e1936]:
+                  - button "Retry" [ref=f3e1937]
+              - row [ref=f3e1942] [cursor=pointer]:
+                - cell [ref=f3e1943]:
+                  - generic [ref=f3e1944]:
+                    - generic [ref=f3e1945]: DE
+                    - img "Cover art for deadmau5" [ref=f3e1946]
+                - cell "—·—" [ref=f3e1947]
+                - cell "deadmau5" [ref=f3e1948]
+                - cell "Not Exactly" [ref=f3e1949]
+                - cell "8:00" [ref=f3e1950]
+                - cell "failed review" [ref=f3e1951]
+                - cell "2d" [ref=f3e1955]
+                - cell [ref=f3e1956]:
+                  - button "Retry" [ref=f3e1957]
+              - row [ref=f3e1962] [cursor=pointer]:
+                - cell [ref=f3e1963]:
+                  - generic [ref=f3e1964]:
+                    - generic [ref=f3e1965]: DS
+                    - img "Cover art for deadmau5, Stevie Appleton" [ref=f3e1966]
+                - cell "—·—" [ref=f3e1967]
+                - cell "deadmau5, Stevie Appleton" [ref=f3e1968]
+                - cell "Science - Piano Version" [ref=f3e1969]
+                - cell "3:47" [ref=f3e1970]
+                - cell "failed review" [ref=f3e1971]
+                - cell "2d" [ref=f3e1975]
+                - cell [ref=f3e1976]:
+                  - button "Retry" [ref=f3e1977]
+              - row [ref=f3e1982] [cursor=pointer]:
+                - cell [ref=f3e1983]:
+                  - generic [ref=f3e1984]:
+                    - generic [ref=f3e1985]: KD
+                    - img "Cover art for Kaskade, deadmau5" [ref=f3e1986]
+                - cell "—·—" [ref=f3e1987]
+                - cell "Kaskade, deadmau5" [ref=f3e1988]
+                - cell "I Remember" [ref=f3e1989]
+                - cell "3:20" [ref=f3e1990]
+                - cell "rejected" [ref=f3e1991]
+                - cell "2d" [ref=f3e1995]
+                - cell [ref=f3e1996]:
+                  - button "Retry" [ref=f3e1997]
+              - row [ref=f3e2002] [cursor=pointer]:
+                - cell [ref=f3e2003]:
+                  - generic [ref=f3e2004]:
+                    - generic [ref=f3e2005]: RT
+                    - img "Cover art for Rotterdam Terror Corps" [ref=f3e2006]
+                - cell "—·—" [ref=f3e2007]
+                - cell "Rotterdam Terror Corps" [ref=f3e2008]
+                - cell "Schizophrenic - Remastered 2019" [ref=f3e2009]
+                - cell "5:46" [ref=f3e2010]
+                - cell "failed review" [ref=f3e2011]
+                - cell "2d" [ref=f3e2015]
+                - cell [ref=f3e2016]:
+                  - button "Retry" [ref=f3e2017]
+              - row [ref=f3e2022] [cursor=pointer]:
+                - cell [ref=f3e2023]:
+                  - generic [ref=f3e2024]:
+                    - generic [ref=f3e2025]: KS
+                    - img "Cover art for KVSH, Schillist, Claudinho Brasil" [ref=f3e2026]
+                - cell "—·—" [ref=f3e2027]
+                - cell "KVSH, Schillist, Claudinho Brasil" [ref=f3e2028]
+                - cell "Sicko Drop - Claudinho Brasil Remix" [ref=f3e2029]
+                - cell "2:41" [ref=f3e2030]
+                - cell "failed review" [ref=f3e2031]
+                - cell "2d" [ref=f3e2035]
+                - cell [ref=f3e2036]:
+                  - button "Retry" [ref=f3e2037]
+              - row [ref=f3e2042] [cursor=pointer]:
+                - cell [ref=f3e2043]:
+                  - generic [ref=f3e2044]:
+                    - generic [ref=f3e2045]: MA
+                    - img "Cover art for Mandragora" [ref=f3e2046]
+                - cell "—·—" [ref=f3e2047]
+                - cell "Mandragora" [ref=f3e2048]
+                - cell "Sem Chão" [ref=f3e2049]
+                - cell "4:07" [ref=f3e2050]
+                - cell "failed review" [ref=f3e2051]
+                - cell "2d" [ref=f3e2055]
+                - cell [ref=f3e2056]:
+                  - button "Retry" [ref=f3e2057]
+              - row [ref=f3e2062] [cursor=pointer]:
+                - cell [ref=f3e2063]:
+                  - generic [ref=f3e2064]:
+                    - generic [ref=f3e2065]: VF
+                    - img "Cover art for Vivien Furr" [ref=f3e2066]
+                - cell "—·—" [ref=f3e2067]
+                - cell "Vivien Furr" [ref=f3e2068]
+                - cell "CLASSY" [ref=f3e2069]
+                - cell "4:40" [ref=f3e2070]
+                - cell "failed review" [ref=f3e2071]
+                - cell "2d" [ref=f3e2075]
+                - cell [ref=f3e2076]:
+                  - button "Retry" [ref=f3e2077]
+              - row [ref=f3e2082] [cursor=pointer]:
+                - cell [ref=f3e2083]:
+                  - generic [ref=f3e2084]:
+                    - generic [ref=f3e2085]: ES
+                    - img "Cover art for Espii" [ref=f3e2086]
+                - cell "—·—" [ref=f3e2087]
+                - cell "Espii" [ref=f3e2088]
+                - cell "Pick Up" [ref=f3e2089]
+                - cell "3:09" [ref=f3e2090]
+                - cell "failed review" [ref=f3e2091]
+                - cell "2d" [ref=f3e2095]
+                - cell [ref=f3e2096]:
+                  - button "Retry" [ref=f3e2097]
+              - row [ref=f3e2102] [cursor=pointer]:
+                - cell [ref=f3e2103]:
+                  - generic [ref=f3e2104]:
+                    - generic [ref=f3e2105]: TO
+                    - img "Cover art for TOYZZ" [ref=f3e2106]
+                - cell "—·—" [ref=f3e2107]
+                - cell "TOYZZ" [ref=f3e2108]
+                - cell "Midnight Trip" [ref=f3e2109]
+                - cell "3:14" [ref=f3e2110]
+                - cell "failed review" [ref=f3e2111]
+                - cell "2d" [ref=f3e2115]
+                - cell [ref=f3e2116]:
+                  - button "Retry" [ref=f3e2117]
+              - row [ref=f3e2122] [cursor=pointer]:
+                - cell [ref=f3e2123]:
+                  - generic [ref=f3e2124]:
+                    - generic [ref=f3e2125]: GE
+                    - img "Cover art for GENESI" [ref=f3e2126]
+                - cell "—·—" [ref=f3e2127]
+                - cell "GENESI" [ref=f3e2128]
+                - cell "Push Me" [ref=f3e2129]
+                - cell "2:30" [ref=f3e2130]
+                - cell "failed review" [ref=f3e2131]
+                - cell "2d" [ref=f3e2135]
+                - cell [ref=f3e2136]:
+                  - button "Retry" [ref=f3e2137]
+              - row [ref=f3e2142] [cursor=pointer]:
+                - cell [ref=f3e2143]:
+                  - generic [ref=f3e2144]:
+                    - generic [ref=f3e2145]: LG
+                    - img "Cover art for Layton Giordani" [ref=f3e2146]
+                - cell "—·—" [ref=f3e2147]
+                - cell "Layton Giordani" [ref=f3e2148]
+                - cell "Better Than U Thought" [ref=f3e2149]
+                - cell "3:09" [ref=f3e2150]
+                - cell "failed review" [ref=f3e2151]
+                - cell "2d" [ref=f3e2155]
+                - cell [ref=f3e2156]:
+                  - button "Retry" [ref=f3e2157]
+              - row [ref=f3e2162] [cursor=pointer]:
+                - cell [ref=f3e2163]:
+                  - generic [ref=f3e2164]:
+                    - generic [ref=f3e2165]: SF
+                    - img "Cover art for Skepta, Fred again.." [ref=f3e2166]
+                - cell "—·—" [ref=f3e2167]
+                - cell "Skepta, Fred again.." [ref=f3e2168]
+                - cell "London" [ref=f3e2169]
+                - cell "2:46" [ref=f3e2170]
+                - cell "failed review" [ref=f3e2171]
+                - cell "2d" [ref=f3e2175]
+                - cell [ref=f3e2176]:
+                  - button "Retry" [ref=f3e2177]
+              - row [ref=f3e2182] [cursor=pointer]:
+                - cell [ref=f3e2183]:
+                  - generic [ref=f3e2184]:
+                    - generic [ref=f3e2185]: GR
+                    - img "Cover art for Grenno" [ref=f3e2186]
+                - cell "—·—" [ref=f3e2187]
+                - cell "Grenno" [ref=f3e2188]
+                - cell "Get Em" [ref=f3e2189]
+                - cell "2:35" [ref=f3e2190]
+                - cell "failed review" [ref=f3e2191]
+                - cell "2d" [ref=f3e2195]
+                - cell [ref=f3e2196]:
+                  - button "Retry" [ref=f3e2197]
+              - row [ref=f3e2202] [cursor=pointer]:
+                - cell [ref=f3e2203]:
+                  - generic [ref=f3e2204]:
+                    - generic [ref=f3e2205]: FG
+                    - img "Cover art for Funky Green Dogs, Malóne Morez" [ref=f3e2206]
+                - cell "—·—" [ref=f3e2207]
+                - cell "Funky Green Dogs, Malóne Morez" [ref=f3e2208]
+                - cell "Fired Up! - Malóne Morez Remix" [ref=f3e2209]
+                - cell "2:35" [ref=f3e2210]
+                - cell "failed review" [ref=f3e2211]
+                - cell "2d" [ref=f3e2215]
+                - cell [ref=f3e2216]:
+                  - button "Retry" [ref=f3e2217]
+              - row [ref=f3e2222] [cursor=pointer]:
+                - cell [ref=f3e2223]:
+                  - generic [ref=f3e2224]:
+                    - generic [ref=f3e2225]: MA
+                    - img "Cover art for Mandragora" [ref=f3e2226]
+                - cell "—·—" [ref=f3e2227]
+                - cell "Mandragora" [ref=f3e2228]
+                - cell "Codeine" [ref=f3e2229]
+                - cell "5:29" [ref=f3e2230]
+                - cell "rejected" [ref=f3e2231]
+                - cell "2d" [ref=f3e2235]
+                - cell [ref=f3e2236]:
+                  - button "Retry" [ref=f3e2237]
+              - row [ref=f3e2242] [cursor=pointer]:
+                - cell [ref=f3e2243]:
+                  - generic [ref=f3e2244]:
+                    - generic [ref=f3e2245]: KV
+                    - img "Cover art for Ketting, VITALIS" [ref=f3e2246]
+                - cell "—·—" [ref=f3e2247]
+                - cell "Ketting, VITALIS" [ref=f3e2248]
+                - cell "WHERE IS THE LIMIT" [ref=f3e2249]
+                - cell "3:45" [ref=f3e2250]
+                - cell "failed review" [ref=f3e2251]
+                - cell "2d" [ref=f3e2255]
+                - cell [ref=f3e2256]:
+                  - button "Retry" [ref=f3e2257]
+              - row [ref=f3e2262] [cursor=pointer]:
+                - cell [ref=f3e2263]:
+                  - generic [ref=f3e2264]:
+                    - generic [ref=f3e2265]: DV
+                    - img "Cover art for Dy Vertigo" [ref=f3e2266]
+                - cell "—·—" [ref=f3e2267]
+                - cell "Dy Vertigo" [ref=f3e2268]
+                - cell "MORTUARY - FILTH MIX" [ref=f3e2269]
+                - cell "3:40" [ref=f3e2270]
+                - cell "failed review" [ref=f3e2271]
+                - cell "2d" [ref=f3e2275]
+                - cell [ref=f3e2276]:
+                  - button "Retry" [ref=f3e2277]
+              - row [ref=f3e2282] [cursor=pointer]:
+                - cell [ref=f3e2283]:
+                  - generic [ref=f3e2284]:
+                    - generic [ref=f3e2285]: KD
+                    - img "Cover art for Kx5, deadmau5, Kaskade, The Moth & The Flame" [ref=f3e2286]
+                - cell "—·—" [ref=f3e2287]
+                - cell "Kx5, deadmau5, Kaskade, The Moth & The Flame" [ref=f3e2288]
+                - cell "Alive (feat. The Moth & The Flame)" [ref=f3e2289]
+                - cell "5:08" [ref=f3e2290]
+                - cell "failed review" [ref=f3e2291]
+                - cell "2d" [ref=f3e2295]
+                - cell [ref=f3e2296]:
+                  - button "Retry" [ref=f3e2297]
+              - row [ref=f3e2302] [cursor=pointer]:
+                - cell [ref=f3e2303]:
+                  - generic [ref=f3e2304]:
+                    - generic [ref=f3e2305]: SI
+                    - img "Cover art for Subtronics, Inéz, VIRX" [ref=f3e2306]
+                - cell "—·—" [ref=f3e2307]
+                - cell "Subtronics, Inéz, VIRX" [ref=f3e2308]
+                - cell "Eyes Cut Deeper - VIRX Remix" [ref=f3e2309]
+                - cell "3:02" [ref=f3e2310]
+                - cell "failed review" [ref=f3e2311]
+                - cell "2d" [ref=f3e2315]
+                - cell [ref=f3e2316]:
+                  - button "Retry" [ref=f3e2317]
+              - row [ref=f3e2322] [cursor=pointer]:
+                - cell [ref=f3e2323]:
+                  - generic [ref=f3e2324]:
+                    - generic [ref=f3e2325]: VE
+                    - img "Cover art for Vendex" [ref=f3e2326]
+                - cell "—·—" [ref=f3e2327]
+                - cell "Vendex" [ref=f3e2328]
+                - cell "No Way Home" [ref=f3e2329]
+                - cell "4:39" [ref=f3e2330]
+                - cell "failed review" [ref=f3e2331]
+                - cell "2d" [ref=f3e2335]
+                - cell [ref=f3e2336]:
+                  - button "Retry" [ref=f3e2337]
+              - row [ref=f3e2342] [cursor=pointer]:
+                - cell [ref=f3e2343]:
+                  - generic [ref=f3e2344]:
+                    - generic [ref=f3e2345]: DA
+                    - img "Cover art for DANNY AVILA" [ref=f3e2346]
+                - cell "—·—" [ref=f3e2347]
+                - cell "DANNY AVILA" [ref=f3e2348]
+                - cell "Chase The Sun - VIP" [ref=f3e2349]
+                - cell "4:01" [ref=f3e2350]
+                - cell "failed review" [ref=f3e2351]
+                - cell "2d" [ref=f3e2355]
+                - cell [ref=f3e2356]:
+                  - button "Retry" [ref=f3e2357]
+              - row [ref=f3e2362] [cursor=pointer]:
+                - cell [ref=f3e2363]:
+                  - generic [ref=f3e2364]:
+                    - generic [ref=f3e2365]: DD
+                    - img "Cover art for DJ Dano, Fear Factory, WICKED XXX" [ref=f3e2366]
+                - cell "—·—" [ref=f3e2367]
+                - cell "DJ Dano, Fear Factory, WICKED XXX" [ref=f3e2368]
+                - cell "T-1000 - Wicked XXX Remix" [ref=f3e2369]
+                - cell "5:28" [ref=f3e2370]
+                - cell "failed review" [ref=f3e2371]
+                - cell "2d" [ref=f3e2375]
+                - cell [ref=f3e2376]:
+                  - button "Retry" [ref=f3e2377]
+  - button "Open log drawer" [ref=f3e162] [cursor=pointer]: Logs

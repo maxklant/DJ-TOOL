@@ -1,6 +1,6 @@
 // Home — overview dashboard. Top-of-queue review card, pipeline state per
 // bucket, recent exports. Rekordbox-style: dense, monospaced metrics.
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, reviewQueryKey, trackQueryKey } from "@/api/client";
 import {
@@ -213,11 +213,23 @@ function RecentRow({ t }: { t: TrackSummary }) {
 }
 
 function FailedTab() {
+  const qc = useQueryClient();
   const { data, isPending } = useQuery({
     queryKey: trackQueryKey("failed"),
     queryFn: () => api.listTracks("failed", 6),
   });
+  const retryAll = useMutation({
+    mutationFn: () => api.retryAllFailed(),
+    onSuccess: () => {
+      for (const b of BUCKETS) {
+        qc.invalidateQueries({ queryKey: trackQueryKey(b) });
+      }
+    },
+  });
+
   const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+
   if (isPending) return <div className="card h-44 animate-pulse rounded-md" />;
   return (
     <div className="card overflow-hidden rounded-md">
@@ -226,9 +238,23 @@ function FailedTab() {
           <StatusDot tone="stop" />
           <span>Needs retry</span>
         </div>
-        <span className="text-2xs font-mono text-neutral-600">
-          {data?.total ?? 0}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-2xs font-mono text-neutral-600">{total}</span>
+          {total > 0 && (
+            <button
+              type="button"
+              onClick={() => retryAll.mutate()}
+              disabled={retryAll.isPending || retryAll.isSuccess}
+              className="rounded border border-accent/40 px-2 py-0.5 font-mono text-2xs uppercase tracking-wider text-accent transition hover:bg-accent/10 disabled:opacity-60"
+            >
+              {retryAll.isPending
+                ? "Queuing…"
+                : retryAll.isSuccess
+                  ? `Queued ${retryAll.data?.retried ?? ""} ✓`
+                  : "Retry all"}
+            </button>
+          )}
+        </div>
       </div>
       {items.length === 0 ? (
         <div className="p-6 text-center text-sm text-neutral-500">

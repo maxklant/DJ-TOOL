@@ -1,0 +1,521 @@
+- generic [ref=f3e3]:
+  - banner [ref=f3e4]:
+    - generic [ref=f3e5]:
+      - button "dj-tool" [ref=f3e6] [cursor=pointer]
+      - generic [ref=f3e11]:
+        - generic [ref=f3e12]: ▸
+        - generic [ref=f3e13]: Playlist
+    - generic [ref=f3e14]:
+      - generic [ref=f3e16]:
+        - textbox "Spotify playlist URL or id" [ref=f3e17]:
+          - /placeholder: Drop Spotify playlist URL…
+        - button "Import playlist" [disabled] [ref=f3e18]: Import
+      - generic [ref=f3e23]: live
+      - generic [ref=f3e27]:
+        - generic [ref=f3e28]: Gear
+        - group "Concurrency gear" [ref=f3e29]:
+          - button "quiet" [ref=f3e31] [cursor=pointer]
+          - button "normal" [ref=f3e32] [cursor=pointer]
+          - button "turbo" [pressed] [ref=f3e33] [cursor=pointer]
+  - generic [ref=f3e34]:
+    - complementary [ref=f3e35]:
+      - navigation "Primary" [ref=f3e37]:
+        - button "Home h" [ref=f3e38] [cursor=pointer]:
+          - generic [ref=f3e41]: Home
+          - generic [ref=f3e42]: h
+        - button "Library l" [ref=f3e43] [cursor=pointer]:
+          - generic [ref=f3e48]: Library
+          - generic [ref=f3e49]: l
+        - button "Review r" [ref=f3e50] [cursor=pointer]:
+          - generic [ref=f3e53]: Review
+          - generic [ref=f3e54]: r
+        - button "Stats" [ref=f3e55] [cursor=pointer]
+        - button "Logs g" [ref=f3e59] [cursor=pointer]:
+          - generic [ref=f3e62]: Logs
+          - generic [ref=f3e63]: g
+        - button "Settings s" [ref=f3e64] [cursor=pointer]:
+          - generic [ref=f3e68]: Settings
+          - generic [ref=f3e69]: s
+      - generic [ref=f3e70]:
+        - generic [ref=f3e71]: Buckets
+        - navigation "Buckets" [ref=f3e75]:
+          - button "Pending 13" [ref=f3e165] [cursor=pointer]:
+            - generic [ref=f3e77]: Pending
+            - generic [ref=f3e80]: "13"
+          - button "In progress 31" [ref=f3e166] [cursor=pointer]:
+            - generic [ref=f3e82]: In progress
+            - generic [ref=f3e85]: "31"
+          - button "Review 0" [ref=f3e86] [cursor=pointer]:
+            - generic [ref=f3e87]: Review
+            - generic [ref=f3e90]: "0"
+          - button "Failed 170" [ref=f3e167] [cursor=pointer]:
+            - generic [ref=f3e92]: Failed
+            - generic [ref=f3e95]: "170"
+          - button "Done 269" [ref=f3e168] [cursor=pointer]:
+            - generic [ref=f3e97]: Done
+            - generic [ref=f3e100]: "269"
+      - generic [ref=f3e101]:
+        - generic [ref=f3e102]: Playlists
+        - navigation "Playlists" [ref=f3e169]:
+          - button "Raise Your Weapon 32/111" [active] [ref=f3e170] [cursor=pointer]:
+            - generic [ref=f3e171]: Raise Your Weapon
+            - generic [ref=f3e172]: 32/111
+          - button "Night drives 132/248" [ref=f3e173] [cursor=pointer]:
+            - generic [ref=f3e174]: Night drives
+            - generic [ref=f3e175]: 132/248
+          - button "Meaby set? 18/22" [ref=f3e176] [cursor=pointer]:
+            - generic [ref=f3e177]: Meaby set?
+            - generic [ref=f3e178]: 18/22
+          - button "Fyx set 56/71" [ref=f3e179] [cursor=pointer]:
+            - generic [ref=f3e180]: Fyx set
+            - generic [ref=f3e181]: 56/71
+          - button "Toter Schmetterling 10/10" [ref=f3e182] [cursor=pointer]:
+            - generic [ref=f3e183]: Toter Schmetterling
+            - generic [ref=f3e184]: 10/10
+          - button "EXTENDED PLAYLIST FOR DJs 🔥🎧 21/21" [ref=f3e185] [cursor=pointer]:
+            - generic [ref=f3e186]: EXTENDED PLAYLIST FOR DJs 🔥🎧
+            - generic [ref=f3e187]: 21/21
+    - main [ref=f3e108]:
+      - generic [ref=f3e717]:
+        - button "← Home" [ref=f3e718] [cursor=pointer]
+        - generic [ref=f3e719]:
+          - generic [ref=f3e720]: Playlist · 48p9uDNAGYUm…
+          - heading "Raise Your Weapon" [level=1] [ref=f3e725]
+          - paragraph [ref=f3e726]: 111 total · 32 exported · 56 failed · 13 in progress
+          - generic [ref=f3e727]:
+            - button "Pending 10" [ref=f3e728] [cursor=pointer]:
+              - generic [ref=f3e729]: Pending
+              - generic [ref=f3e732]: "10"
+            - button "In progress 13" [ref=f3e733] [cursor=pointer]:
+              - generic [ref=f3e734]: In progress
+              - generic [ref=f3e737]: "13"
+            - button "Review 0" [ref=f3e738] [cursor=pointer]:
+              - generic [ref=f3e739]: Review
+              - generic [ref=f3e742]: "0"
+            - button "Failed 56" [ref=f3e743] [cursor=pointer]:
+              - generic [ref=f3e744]: Failed
+              - generic [ref=f3e747]: "56"
+            - button "Done 32" [ref=f3e748] [cursor=pointer]:
+              - generic [ref=f3e749]: Done
+              - generic [ref=f3e752]: "32"
+        - generic [ref=f3e753]:
+          - generic [ref=f3e754]:
+            - generic [ref=f3e755]: BPM
+            - generic [ref=f3e756]:
+              - spinbutton "BPM –" [ref=f3e757]
+              - generic [ref=f3e758]: –
+              - spinbutton "max" [ref=f3e759]
+          - generic [ref=f3e760]:
+            - generic [ref=f3e761]: Key
+            - combobox "Key" [ref=f3e763]:
+              - option "Any" [selected]
+              - option "1A"
+              - option "1B"
+              - option "2A"
+              - option "2B"
+              - option "3A"
+              - option "3B"
+              - option "4A"
+              - option "4B"
+              - option "5A"
+              - option "5B"
+              - option "6A"
+              - option "6B"
+              - option "7A"
+              - option "7B"
+              - option "8A"
+              - option "8B"
+              - option "9A"
+              - option "9B"
+              - option "10A"
+              - option "10B"
+              - option "11A"
+              - option "11B"
+              - option "12A"
+              - option "12B"
+          - generic [ref=f3e764]:
+            - generic [ref=f3e765]: Length (s)
+            - generic [ref=f3e766]:
+              - spinbutton "Length (s) –" [ref=f3e767]
+              - generic [ref=f3e768]: –
+              - spinbutton "max" [ref=f3e769]
+          - generic [ref=f3e770]:
+            - generic [ref=f3e771]: Sort
+            - generic [ref=f3e772]:
+              - combobox "Sort ↓" [ref=f3e773]:
+                - option "Default" [selected]
+                - option "Recently added"
+                - option "BPM"
+                - option "Key"
+                - option "Length"
+                - option "Artist"
+                - option "Title"
+              - button "↓" [disabled] [ref=f3e774]
+        - generic [ref=f3e775]:
+          - generic [ref=f3e776]:
+            - heading "Done · 32" [level=2] [ref=f3e777]
+            - generic [ref=f3e782]: Click a row to open the inspector
+          - table [ref=f3e785]:
+            - rowgroup [ref=f3e786]:
+              - row [ref=f3e787]:
+                - columnheader [ref=f3e788]
+                - columnheader "BPM · KEY" [ref=f3e789]
+                - columnheader "ARTIST" [ref=f3e790]
+                - columnheader "TITLE" [ref=f3e791]
+                - columnheader "TIME" [ref=f3e792]
+                - columnheader "STATUS" [ref=f3e793]
+                - columnheader "ADDED" [ref=f3e794]
+            - rowgroup [ref=f3e795]:
+              - row [ref=f3e796] [cursor=pointer]:
+                - cell [ref=f3e797]:
+                  - generic [ref=f3e798]:
+                    - generic [ref=f3e799]: DE
+                    - img "Cover art for deadmau5" [ref=f3e800]
+                - cell "129·4A" [ref=f3e801]
+                - cell "deadmau5" [ref=f3e802]
+                - cell "Slip" [ref=f3e803]
+                - cell "6:45" [ref=f3e804]
+                - cell "exported" [ref=f3e805]
+                - cell "2d" [ref=f3e809]
+              - row [ref=f3e810] [cursor=pointer]:
+                - cell [ref=f3e811]:
+                  - generic [ref=f3e812]:
+                    - generic [ref=f3e813]: AD
+                    - img "Cover art for Adele" [ref=f3e814]
+                - cell "103·8A" [ref=f3e815]
+                - cell "Adele" [ref=f3e816]
+                - cell "Rolling in the Deep" [ref=f3e817]
+                - cell "3:48" [ref=f3e818]
+                - cell "exported" [ref=f3e819]
+                - cell "2d" [ref=f3e823]
+              - row [ref=f3e824] [cursor=pointer]:
+                - cell [ref=f3e825]:
+                  - generic [ref=f3e826]:
+                    - generic [ref=f3e827]: RO
+                    - img "Cover art for ROMANTICA" [ref=f3e828]
+                - cell "99·3A" [ref=f3e829]
+                - cell "ROMANTICA" [ref=f3e830]
+                - cell "ERROR" [ref=f3e831]
+                - cell "2:42" [ref=f3e832]
+                - cell "exported" [ref=f3e833]
+                - cell "2d" [ref=f3e837]
+              - row [ref=f3e838] [cursor=pointer]:
+                - cell [ref=f3e839]:
+                  - generic [ref=f3e840]:
+                    - generic [ref=f3e841]: LE
+                    - img "Cover art for Lekota" [ref=f3e842]
+                - cell "123·8B" [ref=f3e843]
+                - cell "Lekota" [ref=f3e844]
+                - cell "I Used To" [ref=f3e845]
+                - cell "3:14" [ref=f3e846]
+                - cell "exported" [ref=f3e847]
+                - cell "2d" [ref=f3e851]
+              - row [ref=f3e852] [cursor=pointer]:
+                - cell [ref=f3e853]:
+                  - generic [ref=f3e854]:
+                    - generic [ref=f3e855]: FS
+                    - img "Cover art for FISHER, Shermanology" [ref=f3e856]
+                - cell "123·6A" [ref=f3e857]
+                - cell "FISHER, Shermanology" [ref=f3e858]
+                - cell "It's A Killa" [ref=f3e859]
+                - cell "3:20" [ref=f3e860]
+                - cell "exported" [ref=f3e861]
+                - cell "2d" [ref=f3e865]
+              - row [ref=f3e866] [cursor=pointer]:
+                - cell [ref=f3e867]:
+                  - generic [ref=f3e868]:
+                    - generic [ref=f3e869]: RP
+                    - img "Cover art for Regal, Pau Castro" [ref=f3e870]
+                - cell "129·9B" [ref=f3e871]
+                - cell "Regal, Pau Castro" [ref=f3e872]
+                - cell "Before I Die" [ref=f3e873]
+                - cell "4:08" [ref=f3e874]
+                - cell "exported" [ref=f3e875]
+                - cell "2d" [ref=f3e879]
+              - row [ref=f3e880] [cursor=pointer]:
+                - cell [ref=f3e881]:
+                  - generic [ref=f3e882]:
+                    - generic [ref=f3e883]: CH
+                    - img "Cover art for CHRS" [ref=f3e884]
+                - cell "118·9A" [ref=f3e885]
+                - cell "CHRS" [ref=f3e886]
+                - cell "Take a Coffee" [ref=f3e887]
+                - cell "5:17" [ref=f3e888]
+                - cell "exported" [ref=f3e889]
+                - cell "2d" [ref=f3e893]
+              - row [ref=f3e894] [cursor=pointer]:
+                - cell [ref=f3e895]:
+                  - generic [ref=f3e896]:
+                    - generic [ref=f3e897]: SZ
+                    - img "Cover art for Simone Zino" [ref=f3e898]
+                - cell "129·7A" [ref=f3e899]
+                - cell "Simone Zino" [ref=f3e900]
+                - cell "Signals" [ref=f3e901]
+                - cell "4:59" [ref=f3e902]
+                - cell "exported" [ref=f3e903]
+                - cell "2d" [ref=f3e907]
+              - row [ref=f3e908] [cursor=pointer]:
+                - cell [ref=f3e909]:
+                  - generic [ref=f3e910]:
+                    - generic [ref=f3e911]: CC
+                    - img "Cover art for Club Cab, Club Designs" [ref=f3e912]
+                - cell "129·3B" [ref=f3e913]
+                - cell "Club Cab, Club Designs" [ref=f3e914]
+                - cell "Generator" [ref=f3e915]
+                - cell "4:12" [ref=f3e916]
+                - cell "exported" [ref=f3e917]
+                - cell "2d" [ref=f3e921]
+              - row [ref=f3e922] [cursor=pointer]:
+                - cell [ref=f3e923]:
+                  - generic [ref=f3e924]:
+                    - generic [ref=f3e925]: JB
+                    - img "Cover art for JKLL, BORRO" [ref=f3e926]
+                - cell "123·6A" [ref=f3e927]
+                - cell "JKLL, BORRO" [ref=f3e928]
+                - cell "POOM POOM" [ref=f3e929]
+                - cell "4:04" [ref=f3e930]
+                - cell "exported" [ref=f3e931]
+                - cell "2d" [ref=f3e935]
+              - row [ref=f3e936] [cursor=pointer]:
+                - cell [ref=f3e937]:
+                  - generic [ref=f3e938]:
+                    - generic [ref=f3e939]: JL
+                    - img "Cover art for Jay Lumen" [ref=f3e940]
+                - cell "136·6A" [ref=f3e941]
+                - cell "Jay Lumen" [ref=f3e942]
+                - cell "X" [ref=f3e943]
+                - cell "4:22" [ref=f3e944]
+                - cell "exported" [ref=f3e945]
+                - cell "2d" [ref=f3e949]
+              - row [ref=f3e950] [cursor=pointer]:
+                - cell [ref=f3e951]:
+                  - generic [ref=f3e952]:
+                    - generic [ref=f3e953]: FF
+                    - img "Cover art for FØSS, Flawx" [ref=f3e954]
+                - cell "152·7A" [ref=f3e955]
+                - cell "FØSS, Flawx" [ref=f3e956]
+                - cell "Pull Up" [ref=f3e957]
+                - cell "5:03" [ref=f3e958]
+                - cell "exported" [ref=f3e959]
+                - cell "2d" [ref=f3e963]
+              - row [ref=f3e964] [cursor=pointer]:
+                - cell [ref=f3e965]:
+                  - generic [ref=f3e966]:
+                    - generic [ref=f3e967]: AR
+                    - img "Cover art for ACIDBOY, Regal, AEREA" [ref=f3e968]
+                - cell "144·4A" [ref=f3e969]
+                - cell "ACIDBOY, Regal, AEREA" [ref=f3e970]
+                - cell "Ruido" [ref=f3e971]
+                - cell "4:11" [ref=f3e972]
+                - cell "exported" [ref=f3e973]
+                - cell "2d" [ref=f3e977]
+              - row [ref=f3e978] [cursor=pointer]:
+                - cell [ref=f3e979]:
+                  - generic [ref=f3e980]:
+                    - generic [ref=f3e981]: DY
+                    - img "Cover art for DYEN" [ref=f3e982]
+                - cell "162·7A" [ref=f3e983]
+                - cell "DYEN" [ref=f3e984]
+                - cell "VIEZE KICK" [ref=f3e985]
+                - cell "3:19" [ref=f3e986]
+                - cell "exported" [ref=f3e987]
+                - cell "2d" [ref=f3e991]
+              - row [ref=f3e992] [cursor=pointer]:
+                - cell [ref=f3e993]:
+                  - generic [ref=f3e994]:
+                    - generic [ref=f3e995]: ML
+                    - img "Cover art for Marco Leckbert, Vlace" [ref=f3e996]
+                - cell "162·8A" [ref=f3e997]
+                - cell "Marco Leckbert, Vlace" [ref=f3e998]
+                - cell "No Sleep" [ref=f3e999]
+                - cell "5:13" [ref=f3e1000]
+                - cell "exported" [ref=f3e1001]
+                - cell "2d" [ref=f3e1005]
+              - row [ref=f3e1006] [cursor=pointer]:
+                - cell [ref=f3e1007]:
+                  - generic [ref=f3e1008]:
+                    - generic [ref=f3e1009]: BR
+                    - img "Cover art for Brammos" [ref=f3e1010]
+                - cell "152·7B" [ref=f3e1011]
+                - cell "Brammos" [ref=f3e1012]
+                - cell "Back Once Again" [ref=f3e1013]
+                - cell "3:48" [ref=f3e1014]
+                - cell "exported" [ref=f3e1015]
+                - cell "2d" [ref=f3e1019]
+              - row [ref=f3e1020] [cursor=pointer]:
+                - cell [ref=f3e1021]:
+                  - generic [ref=f3e1022]:
+                    - generic [ref=f3e1023]: DK
+                    - img "Cover art for deadmau5, Kaskade" [ref=f3e1024]
+                - cell "118·9B" [ref=f3e1025]
+                - cell "deadmau5, Kaskade" [ref=f3e1026]
+                - cell "I Remember - J Majik & Wickaman Dub" [ref=f3e1027]
+                - cell "6:13" [ref=f3e1028]
+                - cell "exported" [ref=f3e1029]
+                - cell "2d" [ref=f3e1033]
+              - row [ref=f3e1034] [cursor=pointer]:
+                - cell [ref=f3e1035]:
+                  - generic [ref=f3e1036]:
+                    - generic [ref=f3e1037]: DE
+                    - img "Cover art for deadmau5" [ref=f3e1038]
+                - cell "129·11A" [ref=f3e1039]
+                - cell "deadmau5" [ref=f3e1040]
+                - cell "Sometimes Things Get, Whatever" [ref=f3e1041]
+                - cell "8:20" [ref=f3e1042]
+                - cell "exported" [ref=f3e1043]
+                - cell "2d" [ref=f3e1047]
+              - row [ref=f3e1048] [cursor=pointer]:
+                - cell [ref=f3e1049]:
+                  - generic [ref=f3e1050]:
+                    - generic [ref=f3e1051]: JC
+                    - img "Cover art for Jay Connor" [ref=f3e1052]
+                - cell "112·10B" [ref=f3e1053]
+                - cell "Jay Connor" [ref=f3e1054]
+                - cell "Clocks" [ref=f3e1055]
+                - cell "2:33" [ref=f3e1056]
+                - cell "exported" [ref=f3e1057]
+                - cell "2d" [ref=f3e1061]
+              - row [ref=f3e1062] [cursor=pointer]:
+                - cell [ref=f3e1063]:
+                  - generic [ref=f3e1064]:
+                    - generic [ref=f3e1065]: KM
+                    - img "Cover art for Kamino, MERYLL" [ref=f3e1066]
+                - cell "118·5A" [ref=f3e1067]
+                - cell "Kamino, MERYLL" [ref=f3e1068]
+                - cell "Up N Down" [ref=f3e1069]
+                - cell "2:47" [ref=f3e1070]
+                - cell "exported" [ref=f3e1071]
+                - cell "2d" [ref=f3e1075]
+              - row [ref=f3e1076] [cursor=pointer]:
+                - cell [ref=f3e1077]:
+                  - generic [ref=f3e1078]:
+                    - generic [ref=f3e1079]: DK
+                    - img "Cover art for deadmau5, Kaskade" [ref=f3e1080]
+                - cell "112·9A" [ref=f3e1081]
+                - cell "deadmau5, Kaskade" [ref=f3e1082]
+                - cell "I Remember" [ref=f3e1083]
+                - cell "9:53" [ref=f3e1084]
+                - cell "exported" [ref=f3e1085]
+                - cell "2d" [ref=f3e1089]
+              - row [ref=f3e1090] [cursor=pointer]:
+                - cell [ref=f3e1091]:
+                  - generic [ref=f3e1092]:
+                    - generic [ref=f3e1093]: KF
+                    - img "Cover art for KETTAMA, Fred again.., Blanco" [ref=f3e1094]
+                - cell "144·3A" [ref=f3e1095]
+                - cell "KETTAMA, Fred again.., Blanco" [ref=f3e1096]
+                - cell "solo - KETTAMA remix" [ref=f3e1097]
+                - cell "4:20" [ref=f3e1098]
+                - cell "exported" [ref=f3e1099]
+                - cell "2d" [ref=f3e1103]
+              - row [ref=f3e1104] [cursor=pointer]:
+                - cell [ref=f3e1105]:
+                  - generic [ref=f3e1106]:
+                    - generic [ref=f3e1107]: FA
+                    - img "Cover art for Fred again.., The Blessed Madonna" [ref=f3e1108]
+                - cell "123·4A" [ref=f3e1109]
+                - cell "Fred again.., The Blessed Madonna" [ref=f3e1110]
+                - cell "Marea (we’ve lost dancing)" [ref=f3e1111]
+                - cell "4:45" [ref=f3e1112]
+                - cell "exported" [ref=f3e1113]
+                - cell "2d" [ref=f3e1117]
+              - row [ref=f3e1118] [cursor=pointer]:
+                - cell [ref=f3e1119]:
+                  - generic [ref=f3e1120]:
+                    - generic [ref=f3e1121]: CH
+                    - img "Cover art for Cypress Hill" [ref=f3e1122]
+                - cell "162·2A" [ref=f3e1123]
+                - cell "Cypress Hill" [ref=f3e1124]
+                - cell "Reefer Man" [ref=f3e1125]
+                - cell "3:22" [ref=f3e1126]
+                - cell "exported" [ref=f3e1127]
+                - cell "2d" [ref=f3e1131]
+              - row [ref=f3e1132] [cursor=pointer]:
+                - cell [ref=f3e1133]:
+                  - generic [ref=f3e1134]:
+                    - generic [ref=f3e1135]: WS
+                    - img "Cover art for Will Sparks, New World Sound" [ref=f3e1136]
+                - cell "144·2B" [ref=f3e1137]
+                - cell "Will Sparks, New World Sound" [ref=f3e1138]
+                - cell "LSD" [ref=f3e1139]
+                - cell "3:12" [ref=f3e1140]
+                - cell "exported" [ref=f3e1141]
+                - cell "2d" [ref=f3e1145]
+              - row [ref=f3e1146] [cursor=pointer]:
+                - cell [ref=f3e1147]:
+                  - generic [ref=f3e1148]:
+                    - generic [ref=f3e1149]: RJ
+                    - img "Cover art for Rudimental, Jess Glynne, Macklemore, Dan Caplen" [ref=f3e1150]
+                - cell "123·6A" [ref=f3e1151]
+                - cell "Rudimental, Jess Glynne, Macklemore, Dan Caplen" [ref=f3e1152]
+                - cell "These Days (feat. Jess Glynne, Macklemore & Dan Caplen)" [ref=f3e1153]
+                - cell "3:30" [ref=f3e1154]
+                - cell "exported" [ref=f3e1155]
+                - cell "2d" [ref=f3e1159]
+              - row [ref=f3e1160] [cursor=pointer]:
+                - cell [ref=f3e1161]:
+                  - generic [ref=f3e1162]:
+                    - generic [ref=f3e1163]: JM
+                    - img "Cover art for Jerome Molnar, XEDOX" [ref=f3e1164]
+                - cell "144·12A" [ref=f3e1165]
+                - cell "Jerome Molnar, XEDOX" [ref=f3e1166]
+                - cell "Sidequest" [ref=f3e1167]
+                - cell "2:23" [ref=f3e1168]
+                - cell "exported" [ref=f3e1169]
+                - cell "2d" [ref=f3e1173]
+              - row [ref=f3e1174] [cursor=pointer]:
+                - cell [ref=f3e1175]:
+                  - generic [ref=f3e1176]:
+                    - generic [ref=f3e1177]: TB
+                    - img "Cover art for The Boy Next Door, Jantje, Chip Charlez" [ref=f3e1178]
+                - cell "152·3A" [ref=f3e1179]
+                - cell "The Boy Next Door, Jantje, Chip Charlez" [ref=f3e1180]
+                - cell "Hindabuilding 26" [ref=f3e1181]
+                - cell "2:00" [ref=f3e1182]
+                - cell "exported" [ref=f3e1183]
+                - cell "2d" [ref=f3e1187]
+              - row [ref=f3e1188] [cursor=pointer]:
+                - cell [ref=f3e1189]:
+                  - generic [ref=f3e1190]:
+                    - generic [ref=f3e1191]: LR
+                    - img "Cover art for L.P. Rhythm" [ref=f3e1192]
+                - cell "99·8A" [ref=f3e1193]
+                - cell "L.P. Rhythm" [ref=f3e1194]
+                - cell "Versatile" [ref=f3e1195]
+                - cell "3:14" [ref=f3e1196]
+                - cell "exported" [ref=f3e1197]
+                - cell "2d" [ref=f3e1201]
+              - row [ref=f3e1202] [cursor=pointer]:
+                - cell [ref=f3e1203]:
+                  - generic [ref=f3e1204]:
+                    - generic [ref=f3e1205]: RD
+                    - img "Cover art for Rezz, deadmau5" [ref=f3e1206]
+                - cell "99·9A" [ref=f3e1207]
+                - cell "Rezz, deadmau5" [ref=f3e1208]
+                - cell "Hypnocurrency" [ref=f3e1209]
+                - cell "4:52" [ref=f3e1210]
+                - cell "exported" [ref=f3e1211]
+                - cell "2d" [ref=f3e1215]
+              - row [ref=f3e1216] [cursor=pointer]:
+                - cell [ref=f3e1217]:
+                  - generic [ref=f3e1218]:
+                    - generic [ref=f3e1219]: MR
+                    - img "Cover art for MATRAKK, Rebeka Brown" [ref=f3e1220]
+                - cell "112·6A" [ref=f3e1221]
+                - cell "MATRAKK, Rebeka Brown" [ref=f3e1222]
+                - cell "Let It Flow" [ref=f3e1223]
+                - cell "3:18" [ref=f3e1224]
+                - cell "exported" [ref=f3e1225]
+                - cell "2d" [ref=f3e1229]
+              - row [ref=f3e1230] [cursor=pointer]:
+                - cell [ref=f3e1231]:
+                  - generic [ref=f3e1232]:
+                    - generic [ref=f3e1233]: GS
+                    - img "Cover art for Grigoré, Serve Cold, Jaguar Jaguar" [ref=f3e1234]
+                - cell "123·12A" [ref=f3e1235]
+                - cell "Grigoré, Serve Cold, Jaguar Jaguar" [ref=f3e1236]
+                - cell "Dancing" [ref=f3e1237]
+                - cell "3:45" [ref=f3e1238]
+                - cell "exported" [ref=f3e1239]
+                - cell "2d" [ref=f3e1243]
+  - button "Open log drawer" [ref=f3e162] [cursor=pointer]: Logs

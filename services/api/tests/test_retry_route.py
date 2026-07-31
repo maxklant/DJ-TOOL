@@ -185,3 +185,95 @@ def test_retry_returns_404_for_unknown_track():
     resp = client.post(f"/tracks/{uuid.uuid4()}/retry")
     assert resp.status_code == 404
     assert "not found" in resp.json()["detail"]
+
+
+# ------------------------------------------------------------------ bulk retry
+
+
+class _BulkStubSession:
+    """Supports both .get() and .execute() for the retry-all path."""
+
+    def __init__(self, tracks: list):
+        self._tracks = tracks
+        self.deletes: list[str] = []
+        self.committed = False
+
+    async def get(self, model, pk):
+        return next((t for t in self._tracks if t.id == pk), None)
+
+    async def execute(self, stmt):
+        compiled = str(stmt).lower()
+
+        class _Inner:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def all(self):
+                return self._rows
+
+            def scalar_one_or_none(self):
+                return self._rows[0] if self._rows else None
+
+        class _Result:
+            def __init__(self, rows):
+                self._rows = rows
+                self.rowcount = 1
+
+            def scalars(self):
+                return _Inner(self._rows)
+
+            def scalar_one_or_none(self):
+                return self._rows[0] if self._rows else None
+
+            def all(self):
+                return self._rows
+
+        if "select" in compiled and "tracks" in compiled and "status" in compiled:
+            return _Result(self._tracks)
+
+        if "delete from downloads" in compiled:
+            self.deletes.append("downloads")
+        elif "delete from candidates" in compiled:
+            self.deletes.append("candidates")
+        elif "delete from review_queue" in compiled:
+            self.deletes.append("review_queue")
+        elif "update tracks set status" in compiled:
+            self.deletes.append("status_update")
+        return _Result([])
+
+    async def commit(self):
+        self.committed = True
+
+
+def test_retry_all_failed_resets_multiple_tracks():
+    tracks = [
+        _make_track(TrackStatus.FAILED_REVIEW),
+        _make_track(TrackStatus.REJECTED),
+    ]
+    session = _BulkStubSession(tracks)
+    redis = _SpyRedis()
+    client = _client_with(session=session, redis=redis)
+
+    resp = client.post("/tracks/retry-failed")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["retried"] == 2
+    assert body["skipped"] == 0
+
+    # Two track.discovered events should have been published.
+    assert len(redis.xadd_calls) == 2
+    for _stream, payload in redis.xadd_calls:
+        assert payload.get("event_type") == "track.discovered"
+
+
+def test_retry_all_failed_empty_queue_returns_zero():
+    session = _BulkStubSession([])
+    redis = _SpyRedis()
+    client = _client_with(session=session, redis=redis)
+
+    resp = client.post("/tracks/retry-failed")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["retried"] == 0
+    assert body["skipped"] == 0
+    assert redis.xadd_calls == []

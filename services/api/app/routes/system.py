@@ -130,6 +130,8 @@ class StatsResult(BaseModel):
     status_counts: list[StatusCount]
     exports_last_24h: int
     exports_per_hour: list[ThroughputBucket]
+    hot_active: int = 0
+    cold_active: int = 0
 
 
 # --------------------------------------------------------------- config
@@ -309,11 +311,17 @@ async def system_stats(
         )
     last_24h = sum(b.exported for b in per_hour)
 
+    lever = GearLever(redis)
+    hot_active = await lever.active_count("hot")
+    cold_active = await lever.active_count("cold")
+
     return StatsResult(
         workers=workers,
         status_counts=status_counts,
         exports_last_24h=last_24h,
         exports_per_hour=per_hour,
+        hot_active=hot_active,
+        cold_active=cold_active,
     )
 
 

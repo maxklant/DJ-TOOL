@@ -56,6 +56,7 @@ from shared.validation import (
 from shared.config import runtime as runtime_config
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.semaphore import ReplaceableSemaphore
 from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("validation-worker")
@@ -243,7 +244,7 @@ class Stage2Worker(BaseWorker[ValidationCompleted]):
         self._audio_reader = audio_reader
         self._fingerprinter = fingerprinter
         self._sessionmaker = sessionmaker
-        self._analysis_semaphore = _ReplaceableSemaphore()
+        self._analysis_semaphore = ReplaceableSemaphore()
 
     async def _phase(self, track_id: uuid.UUID, phase: str) -> None:
         await set_track_phase(self.redis, track_id, phase, worker=self.WORKER_NAME)
@@ -447,50 +448,6 @@ async def _apply_stage2_status_transition(
             allowed_from={TrackStatus.VALIDATING},
             to=TrackStatus.FAILED_REVIEW,
         )
-
-
-# ============================================================================ #
-# Replaceable semaphore (same shape as download-worker's)                       #
-# ============================================================================ #
-
-class _ReplaceableSemaphore:
-    """Async semaphore whose cap is re-resolved on each acquire."""
-
-    def __init__(self) -> None:
-        self._in_flight = 0
-        self._slot_freed = asyncio.Event()
-        self._slot_freed.set()
-
-    async def acquire(self, cap: int) -> None:
-        cap = max(1, cap)
-        while True:
-            if self._in_flight < cap:
-                self._in_flight += 1
-                if self._in_flight >= cap:
-                    self._slot_freed.clear()
-                return
-            await self._slot_freed.wait()
-
-    def release(self) -> None:
-        if self._in_flight > 0:
-            self._in_flight -= 1
-        self._slot_freed.set()
-
-    def slot(self, cap: int) -> "_SemaphoreContextManager":
-        return _SemaphoreContextManager(self, cap)
-
-
-class _SemaphoreContextManager:
-    def __init__(self, sem: _ReplaceableSemaphore, cap: int) -> None:
-        self._sem = sem
-        self._cap = cap
-
-    async def __aenter__(self) -> "_SemaphoreContextManager":
-        await self._sem.acquire(self._cap)
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb) -> None:
-        self._sem.release()
 
 
 def _resolve_default_sessionmaker() -> async_sessionmaker[AsyncSession]:

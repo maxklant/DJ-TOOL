@@ -1,0 +1,12 @@
+[    7954ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:5678/rest/login:0
+[    8119ms] [VERBOSE] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o @ http://localhost:5678/setup:0
+[   42737ms] TypeError: Cannot read properties of undefined (reading 'enabled')
+    at ComputedRefImpl.fn (http://localhost:5678/assets/versions.store-DcCcqnYt.js:49:44)
+    at refreshComputed (http://localhost:5678/assets/vue.runtime.esm-bundler-XtMkEjzB.js:584:28)
+    at get value (http://localhost:5678/assets/vue.runtime.esm-bundler-XtMkEjzB.js:1748:4)
+    at Proxy.checkForNewVersions (http://localhost:5678/assets/versions.store-DcCcqnYt.js:149:32)
+    at Proxy.wrappedAction (http://localhost:5678/assets/_baseOrderBy-BY4x0dN2.js:286:14)
+    at initializeAuthenticatedFeatures (http://localhost:5678/assets/router-DzKy5usj.js:1675:78)
+    at http://localhost:5678/assets/router-DzKy5usj.js:2611:9
+[ 2417479ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://us.i.posthog.com/flags/?v=2&_=1784643494598&ver=1.404.1&compression=base64:0
+[ 2444006ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://us.i.posthog.com/flags/?v=2&_=1784643524170&ver=1.404.1&compression=base64:0

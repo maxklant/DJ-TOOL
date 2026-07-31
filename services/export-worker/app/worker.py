@@ -367,7 +367,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
         """Poll the `fingerprints` table until a row appears for `track_id`
         or the timeout elapses. Returns the row (with all fields snapshot
         outside the session) or None on timeout."""
-        deadline = asyncio.get_event_loop().time() + self._poll_timeout_s
+        deadline = asyncio.get_running_loop().time() + self._poll_timeout_s
         while True:
             async with sessionmaker() as session:
                 fp = (
@@ -385,7 +385,7 @@ class ExportWorker(BaseWorker[MetadataEnriched]):
                         chromaprint_hash=fp.chromaprint_hash,
                         duplicate_of_track_id=fp.duplicate_of_track_id,
                     )
-            if asyncio.get_event_loop().time() >= deadline:
+            if asyncio.get_running_loop().time() >= deadline:
                 return None
             await asyncio.sleep(self._poll_interval_s)
 

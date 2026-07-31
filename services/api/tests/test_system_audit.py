@@ -62,6 +62,9 @@ class _FakeRedis:
         worker = key.replace("worker:heartbeat:", "")
         return self._ttls.get(worker, -2)
 
+    async def get(self, _key):
+        return None  # no active gear slots in tests
+
     async def ping(self):
         return True
 
@@ -232,6 +235,9 @@ def test_stats_reports_status_histogram_and_throughput():
     assert by_offset[1] == 5
     assert by_offset[2] == 1
     assert by_offset[12] == 0  # gap filled with 0
+    # Gear slots (no active slots in fake redis)
+    assert body["hot_active"] == 0
+    assert body["cold_active"] == 0
 
 
 # ----------------------------- helpers -----------------------------------

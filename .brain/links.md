@@ -1,7 +1,7 @@
 ---
 type: project-links
 project: dj-tool
-updated: 2026-05-14
+updated: 2026-06-12
 ---
 
 # Vault references — dj-tool
@@ -27,14 +27,24 @@ Pinned vault items relevant to this project. Updated by `/vault-project-init` an
 
 ## Standards
 
-- `[[../Second Brain/40-standards/core]]`
-- `[[../Second Brain/40-standards/vault-discipline]]`
-- `[[../Second Brain/40-standards/known-landmines]]`
-- `[[../Second Brain/40-standards/ai-first-writing]]`
+- `[[../Second Brain/40-standards/core]]` — engineering defaults
+- `[[../Second Brain/40-standards/vault-discipline]]` — anti-chaos rules
+- `[[../Second Brain/40-standards/known-landmines]]` — cross-cutting gotchas
+- `[[../Second Brain/40-standards/ai-first-writing]]` — note authorship
+- `[[../Second Brain/40-standards/personality]]` — voice & behavior (added 2026-06-12)
+- `[[../Second Brain/40-standards/principles]]` — orientation: why the always-included exist (added 2026-06-12, conditional)
+- `[[../Second Brain/40-standards/quality-gate]]` — pre-delivery checklist; apply before declaring a build chain done (added 2026-06-12, conditional)
+- `[[../Second Brain/40-standards/planning-levels]]` — L1/L2/L3 process picker; each build chain is L3 work (added 2026-06-12, conditional)
 
 ## ADRs
 
 - `[[../Second Brain/50-adrs/2026-05-11-project-brain-system]]` — the brain system this project's `.brain/` participates in
+- `[[../../../../Agentic Os/50-adrs/2026-06-12-three-brain-architecture]]` — meta: why three brains exist (cross-brain reference)
+
+## Slash commands now available (post 2026-06-12 install)
+
+- `/vault-retrospective [--quick]` — periodic: vault audit + cross-project promote scan + new-pattern prompt
+- `/agentic-retrospective [--quick]` — multi-brain: registry drift + per-brain health + cross-brain candidates
 
 ## Bugs
 

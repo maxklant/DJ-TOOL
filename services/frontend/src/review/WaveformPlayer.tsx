@@ -17,6 +17,7 @@ export function WaveformPlayer({ trackId, autoplay = true }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +35,9 @@ export function WaveformPlayer({ trackId, autoplay = true }: Props) {
       interact: true,
     });
     wsRef.current = ws;
+    ws.on("play", () => setPlaying(true));
+    ws.on("pause", () => setPlaying(false));
+    ws.on("finish", () => setPlaying(false));
 
     (async () => {
       try {
@@ -76,10 +80,29 @@ export function WaveformPlayer({ trackId, autoplay = true }: Props) {
     };
   }, [trackId, autoplay]);
 
+  // Space-bar play/pause — skip when focus is inside a text input so the user
+  // can still type without accidentally toggling playback.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      wsRef.current?.playPause();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div data-testid="waveform-player">
       <div ref={containerRef} aria-label="Waveform" />
       {error && <p className="mt-1 text-xs text-rose-500">{error}</p>}
+      {!error && (
+        <p className="mt-1 text-right font-mono text-2xs text-neutral-600">
+          {playing ? "▶ playing" : "⏸ paused"} · space to toggle
+        </p>
+      )}
     </div>
   );
 }

@@ -203,6 +203,11 @@ export interface RetryResult {
   event_id: string;
 }
 
+export interface RetryAllResult {
+  retried: number;
+  skipped: number;
+}
+
 export interface WorkerHealth {
   name: string;
   alive: boolean;
@@ -224,6 +229,8 @@ export interface StatsResult {
   status_counts: StatusCount[];
   exports_last_24h: number;
   exports_per_hour: ThroughputBucket[];
+  hot_active: number;
+  cold_active: number;
 }
 
 export interface DiskAuditDiscrepancy {

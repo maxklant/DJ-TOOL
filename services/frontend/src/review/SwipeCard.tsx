@@ -19,6 +19,8 @@ function reasonHint(reason: string): string {
   switch (reason) {
     case "confidence_gap":
       return "Top candidates scored too close to auto-pick.";
+    case "not_extended_mix":
+      return "No Extended Mix found — confirm this version is acceptable.";
     case "low_confidence":
       return "Best candidate didn't clear the auto-approve threshold.";
     case "ambiguous_metadata":
@@ -96,7 +98,13 @@ export function SwipeCard({ item, onApprove, onReject, onArchive, children }: Pr
               {item.mix_type}
             </span>
             <ScorePill value={item.score} />
-            <span className="text-neutral-400">{reasonHint(item.reason)}</span>
+            {item.reason === "not_extended_mix" ? (
+              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300">
+                ⚠ {reasonHint(item.reason)}
+              </span>
+            ) : (
+              <span className="text-neutral-400">{reasonHint(item.reason)}</span>
+            )}
           </div>
         </div>
       </div>

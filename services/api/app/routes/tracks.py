@@ -576,6 +576,81 @@ class RetryResult(BaseModel):
     event_id: UUID
 
 
+class RetryAllResult(BaseModel):
+    retried: int
+    skipped: int
+
+
+@router.post("/retry-failed", response_model=RetryAllResult)
+async def retry_all_failed(
+    playlist_id: Optional[UUID] = Query(
+        None, description="If set, only retry failed tracks in this playlist."
+    ),
+    session: AsyncSession = Depends(get_session),
+    redis=Depends(get_redis),
+) -> RetryAllResult:
+    """Bulk-retry all tracks in the failed bucket (FAILED_REVIEW + REJECTED).
+
+    Atomically resets every qualifying track to DISCOVERED in one transaction,
+    then publishes one TrackDiscovered event per track. Optional playlist_id
+    filter scopes the retry to a single playlist.
+    """
+    where = [Track.status.in_(RETRYABLE_STATUSES)]
+    if playlist_id is not None:
+        where.append(Track.playlist_id == playlist_id)
+    rows = (
+        await session.execute(select(Track).where(*where))
+    ).scalars().all()
+
+    publisher = EventPublisher(redis)
+    retried = 0
+    skipped = 0
+    for track in rows:
+        if track.status not in RETRYABLE_STATUSES:
+            skipped += 1
+            continue
+        await session.execute(delete(Download).where(Download.track_id == track.id))
+        await session.execute(delete(Candidate).where(Candidate.track_id == track.id))
+        await session.execute(
+            delete(ReviewQueueEntry).where(ReviewQueueEntry.track_id == track.id)
+        )
+        ok = await advance_track_status(
+            session,
+            track.id,
+            allowed_from=RETRYABLE_STATUSES,
+            to=TrackStatus.DISCOVERED,
+        )
+        if not ok:
+            skipped += 1
+            continue
+        event = TrackDiscovered(
+            event_id=uuid.uuid4(),
+            emitted_at=datetime.now(timezone.utc),
+            emitter="api.retry_all",
+            lane="hot",
+            track_id=track.id,
+            playlist_id=track.playlist_id,
+            artist=track.artist,
+            title=track.title,
+            duration_ms=track.duration_ms,
+            spotify_uri=track.spotify_uri,
+            isrc=track.isrc,
+        )
+        await publisher.publish(event)
+        retried += 1
+
+    await session.commit()
+    logger.info(
+        "retry_all_failed",
+        extra={
+            "playlist_id": str(playlist_id) if playlist_id else None,
+            "retried": retried,
+            "skipped": skipped,
+        },
+    )
+    return RetryAllResult(retried=retried, skipped=skipped)
+
+
 @router.post("/{track_id}/retry", response_model=RetryResult)
 async def retry_track(
     track_id: UUID,

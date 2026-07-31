@@ -143,20 +143,7 @@ function Body({ trackId }: { trackId: string }) {
         )}
 
         <section>
-          <h2 className="text-label mb-2">
-            Candidates · {t.candidates.length}
-          </h2>
-          {t.candidates.length === 0 ? (
-            <div className="panel rounded-md p-6 text-center text-sm text-neutral-500">
-              No candidates yet (search hasn't completed for this track).
-            </div>
-          ) : (
-            <div className="panel divide-y divide-surface-border/50 rounded-md">
-              {t.candidates.map((c, i) => (
-                <CandidateRow key={c.id} candidate={c} rank={i + 1} />
-              ))}
-            </div>
-          )}
+          <CandidateSection candidates={t.candidates} />
         </section>
 
         <section>
@@ -200,6 +187,51 @@ function Body({ trackId }: { trackId: string }) {
   );
 }
 
+function isBitrateRejected(c: CandidateDetail): boolean {
+  return (
+    c.score === 0 &&
+    c.codec === "mp3" &&
+    c.bitrate !== null &&
+    c.bitrate <= 256
+  );
+}
+
+function CandidateSection({ candidates }: { candidates: CandidateDetail[] }) {
+  const bitrateRejectedCount = candidates.filter(isBitrateRejected).length;
+  const scoreable = candidates.filter((c) => !isBitrateRejected(c));
+
+  return (
+    <>
+      <h2 className="text-label mb-2">
+        Candidates · {candidates.length}
+      </h2>
+      {candidates.length === 0 ? (
+        <div className="panel rounded-md p-6 text-center text-sm text-neutral-500">
+          No candidates — Soulseek search returned nothing for this track.
+        </div>
+      ) : (
+        <>
+          {bitrateRejectedCount > 0 && scoreable.length === 0 && (
+            <div className="mb-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              {bitrateRejectedCount} candidate{bitrateRejectedCount > 1 ? "s" : ""} found on Soulseek but all rejected — MP3 bitrate below the 320 kbps floor.
+            </div>
+          )}
+          {bitrateRejectedCount > 0 && scoreable.length > 0 && (
+            <div className="mb-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              {bitrateRejectedCount} candidate{bitrateRejectedCount > 1 ? "s" : ""} pre-rejected for bitrate (below 320 kbps MP3 floor).
+            </div>
+          )}
+          <div className="panel divide-y divide-surface-border/50 rounded-md">
+            {candidates.map((c, i) => (
+              <CandidateRow key={c.id} candidate={c} rank={i + 1} />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function CandidateRow({
   candidate,
   rank,
@@ -207,8 +239,9 @@ function CandidateRow({
   candidate: CandidateDetail;
   rank: number;
 }) {
+  const rejected = isBitrateRejected(candidate);
   return (
-    <div className="flex items-start gap-3 p-3">
+    <div className={`flex items-start gap-3 p-3 ${rejected ? "opacity-50" : ""}`}>
       <span className="w-6 shrink-0 text-right font-mono text-xs text-neutral-500">
         #{rank}
       </span>
@@ -229,13 +262,18 @@ function CandidateRow({
           {candidate.size && (
             <span className="font-mono">{formatFileSize(candidate.size)}</span>
           )}
-          <span className="font-mono">
-            conf {Math.round(candidate.confidence * 100)}%
-          </span>
+          {!rejected && (
+            <span className="font-mono">
+              conf {Math.round(candidate.confidence * 100)}%
+            </span>
+          )}
+          {rejected && (
+            <span className="font-mono text-amber-500">rejected: bitrate</span>
+          )}
         </p>
       </div>
-      <Pill tone="accent" mono>
-        {candidate.score}
+      <Pill tone={rejected ? "dim" : "accent"} mono>
+        {rejected ? "—" : candidate.score}
       </Pill>
     </div>
   );

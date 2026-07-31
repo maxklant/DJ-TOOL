@@ -64,6 +64,7 @@ from shared.queue.events import (
 from shared.queue.publisher import EventPublisher
 from shared.worker.base import BaseWorker
 from shared.worker.phase import set_track_phase
+from shared.worker.semaphore import ReplaceableSemaphore
 from shared.worker.status import advance_track_status
 
 logger = logging.getLogger("download-worker")
@@ -141,61 +142,6 @@ def compute_sha256(path: Path, *, chunk_bytes: int = _HASH_CHUNK_BYTES) -> str:
     return h.hexdigest()
 
 
-class _ReplaceableSemaphore:
-    """Async semaphore whose cap is re-resolved per-acquire from a getter.
-
-    Each `async with sem.slot()` reads the current cap and acquires from an
-    internal pool sized to that cap. Cap changes apply to subsequent
-    acquires; already-acquired slots keep their hold. This matches the
-    chain-prompt requirement that the per-gear transfer cap is "refreshed
-    at each tick" without restarting the worker.
-
-    Implementation: maintain a counter of in-flight slots and a wait queue.
-    When acquire is called, if `in_flight < cap`, increment and proceed;
-    otherwise wait on an event that release sets.
-    """
-
-    def __init__(self) -> None:
-        self._in_flight = 0
-        self._slot_freed = asyncio.Event()
-        self._slot_freed.set()  # initially: a slot is available
-
-    @property
-    def in_flight(self) -> int:
-        return self._in_flight
-
-    async def acquire(self, cap: int) -> None:
-        cap = max(1, cap)
-        while True:
-            if self._in_flight < cap:
-                self._in_flight += 1
-                if self._in_flight >= cap:
-                    self._slot_freed.clear()
-                return
-            await self._slot_freed.wait()
-
-    def release(self) -> None:
-        if self._in_flight > 0:
-            self._in_flight -= 1
-        self._slot_freed.set()
-
-    def slot(self, cap: int) -> "_SemaphoreContextManager":
-        return _SemaphoreContextManager(self, cap)
-
-
-class _SemaphoreContextManager:
-    def __init__(self, sem: _ReplaceableSemaphore, cap: int) -> None:
-        self._sem = sem
-        self._cap = cap
-
-    async def __aenter__(self) -> "_SemaphoreContextManager":
-        await self._sem.acquire(self._cap)
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb) -> None:
-        self._sem.release()
-
-
 class DownloadWorker(BaseWorker[CandidateScored]):
     WORKER_NAME: ClassVar[str] = "download-worker"
     INPUT_EVENT: ClassVar[type[BaseEvent]] = CandidateScored
@@ -219,7 +165,7 @@ class DownloadWorker(BaseWorker[CandidateScored]):
         self._slskd = slskd
         self._sessionmaker = sessionmaker
         self._transfer_timeout_s = transfer_timeout_s
-        self._transfer_semaphore = _ReplaceableSemaphore()
+        self._transfer_semaphore = ReplaceableSemaphore()
         # `None` disables the periodic transfer-cleanup loop — tests don't
         # need to mock the slskd cleanup endpoints. Production uses ~300s.
         self._transfer_cleanup_interval_s = transfer_cleanup_interval_s

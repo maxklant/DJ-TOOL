@@ -11,9 +11,11 @@ const { mockInstance, ctorMock } = vi.hoisted(() => {
   const mockInstance = {
     play: vi.fn(),
     pause: vi.fn(),
+    playPause: vi.fn(),
     destroy: vi.fn(),
     isPlaying: vi.fn().mockReturnValue(false),
     load: vi.fn().mockResolvedValue(undefined),
+    on: vi.fn(),  // event registration: play/pause/finish callbacks
   };
   const ctorMock = vi.fn(() => mockInstance);
   return { mockInstance, ctorMock };

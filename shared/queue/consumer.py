@@ -134,7 +134,7 @@ class EventConsumer:
     async def ack(self, message_id: str) -> int:
         return await self.redis.xack(self.stream, self.group, message_id)
 
-    async def claim_stale(self, *, min_idle_ms: int, count: int = 100) -> int:
+    async def claim_stale(self, *, min_idle_ms: int, count: int = 2000) -> int:
         """Reclaim PEL entries idle for at least `min_idle_ms` to this consumer.
 
         Used at worker startup: a process killed mid-tick leaves messages in

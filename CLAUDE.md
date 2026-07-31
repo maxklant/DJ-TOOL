@@ -47,3 +47,24 @@ Every new session in this repo:
 Frozen files (`status: frozen` in YAML frontmatter) cannot be edited casually. To change one, the user must explicitly authorize a revision; the change bumps `revision: N` and updates `frozen_at`; the commit message is prefixed `arch-revision:`.
 
 If you (the assistant) believe a frozen file needs to change, **say so explicitly**: "this requires a revision to ARCHITECTURE.md" — wait for confirmation before editing.
+
+## Auto-capture rules (project brain)
+
+This project has a `.brain/` directory wired into the multi-brain system (added 2026-06-12). When you detect any of the following during work, write a file to the appropriate `.brain/` subfolder. No need to ask permission — these are write-once, append-only, and never block the user.
+
+| Trigger phrase / signal | Folder | Filename pattern |
+|---|---|---|
+| User makes architecture or library choice ("let's use X", "going with Y", "decided on X") | `.brain/decisions/` | `YYYY-MM-DD-<slug>.md` |
+| User describes a constraint or invariant ("the architecture is", "the data model is") | `.brain/architecture/` | `YYYY-MM-DD-<slug>.md` |
+| TODO surfaces (you note something for later) | `.brain/todos/` | `open.md` (append section) |
+| Learning: "turns out X", "the gotcha is Y", "we hit Y", "the trap is" | `.brain/learnings/` | `YYYY-MM-DD-<slug>.md` |
+| Significant change in direction or refactor decision | `.brain/changes/` | `YYYY-MM-DD-<slug>.md` |
+| Lesson seems reusable for OTHER projects (cross-cutting) | also write to `.brain/_promote/` | same filename, duplicate content |
+
+Each file uses the matching template from `../Second Brain/_templates/brain-*.md`. Apply the four AI-first writing rules from `../Second Brain/40-standards/ai-first-writing.md` — recency markers on external claims, source URLs preserved verbatim, confidence levels (`stated|high|medium|speculation`), wikilinks for internal references.
+
+**Hard rule:** never write to the vault directly from this project session. Cross-cutting promotion is always `.brain/_promote/` → `/vault-project-sync` → `Second Brain/00-inbox/` → human review.
+
+**Compatible with the build-chain workflow:** auto-capture is orthogonal to the frozen contracts and the `CONTEXT_COMPRESSION` ritual. Decisions made during a build chain land in `.brain/decisions/`; the compression delta in `current-state.md` continues to track milestone state at the chain level. The two layers don't conflict — `.brain/` is granular (per-conversation), `current-state.md` is coarse (per-chain).
+
+See `[[programming-brain:project-brain-workflow]]` (`Second Brain/30-playbooks/project-brain-workflow.md`) for the full lifecycle.

@@ -13,6 +13,7 @@ import type {
   ReviewActionResult,
   ReviewDetail,
   ReviewList,
+  RetryAllResult,
   RetryResult,
   SpotifyIngestRequest,
   SpotifyIngestResponse,
@@ -156,6 +157,12 @@ export const api = {
     } satisfies SpotifyIngestRequest),
 
   retryTrack: (id: string) => jsonPost<RetryResult>(`/tracks/${id}/retry`),
+  retryAllFailed: (playlistId?: string) => {
+    const params = new URLSearchParams();
+    if (playlistId) params.set("playlist_id", playlistId);
+    const qs = params.toString();
+    return jsonPost<RetryAllResult>(`/tracks/retry-failed${qs ? `?${qs}` : ""}`);
+  },
 
   getStats: () => jsonGet<StatsResult>("/system/stats"),
   auditDisk: () => jsonGet<DiskAuditResult>("/system/audit-disk"),

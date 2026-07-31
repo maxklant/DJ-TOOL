@@ -43,6 +43,11 @@ function reasonHint(reason: string): { headline: string; body: string } {
         headline: "Candidate metadata disagrees with Spotify",
         body: "Filename/uploader hints don't cleanly match the source artist or title. Confirm this is the right track before approving.",
       };
+    case "not_extended_mix":
+      return {
+        headline: "⚠ No Extended Mix found",
+        body: "The highest-scoring candidate is not an Extended Mix. Your DJ library only auto-accepts Extended Mixes — confirm this version is acceptable before approving.",
+      };
     case "quality_mismatch":
       return {
         headline: "Best candidate is below the quality floor",

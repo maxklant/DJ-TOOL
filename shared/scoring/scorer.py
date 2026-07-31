@@ -47,6 +47,16 @@ from shared.scoring.models import (
     ScoredCandidate,
 )
 
+# Mix types that satisfy the Extended-Mix hard rule and may auto-accept.
+# CLUB is intentionally excluded — the user's DJ library requires Extended Mix
+# specifically. Everything else (UNKNOWN, ORIGINAL, CLUB, EDIT, DJ_TOOL) goes
+# to the Tinder review UI. RADIO never reaches this check because the -50
+# penalty already puts it below S_REJECT.
+_AUTO_ACCEPT_MIX_TYPES: frozenset[MixType] = frozenset({
+    MixType.EXTENDED,
+})
+
+
 # Default trust lookup used when the caller doesn't provide one. Keeps
 # `rank_candidates` callable from a pure-Python test without a DB session.
 def _zero_trust(_uploader: str) -> float:
@@ -179,8 +189,18 @@ def rank_candidates(
     rankable = [s for s in scored if not s.rejected_pre_score]
     pre_rejected = [s for s in scored if s.rejected_pre_score]
 
-    # Sort rankable: score DESC, then candidate_id ASC (deterministic tiebreak).
-    rankable.sort(key=lambda s: (-s.score, str(s.candidate_id)))
+    # Sort rankable: score DESC, then EXTENDED first (0) vs everything else (1),
+    # then candidate_id ASC (final deterministic tiebreak). The mix-type tier
+    # ensures that when an Extended MP3-320 (100+30=130) ties with an Original
+    # FLAC (80+50=130), the Extended wins — the DJ pipeline exists specifically
+    # to find Extended Mixes, so format fidelity loses to mix-type fidelity.
+    rankable.sort(
+        key=lambda s: (
+            -s.score,
+            0 if s.detected_mix_type == MixType.EXTENDED else 1,
+            str(s.candidate_id),
+        )
+    )
     # Pre-rejected tail, also stable-sorted for replay determinism.
     pre_rejected.sort(key=lambda s: str(s.candidate_id))
     ranked = tuple(rankable + pre_rejected)
@@ -205,6 +225,15 @@ def rank_candidates(
         s_reject=s_reject,
     )
     confidence = _confidence_from_gap(gap, g_auto=g_auto)
+
+    # Extended-Mix hard rule: only EXTENDED or CLUB candidates may auto-accept.
+    # An unlabeled file (UNKNOWN), Original Mix, or Edit goes to the Tinder
+    # review UI so the user confirms the correct DJ version was found. This
+    # prevents Radio Edits without the -50 label and plain .flac rips from
+    # silently landing in the library as the wrong version.
+    if decision.decision == "auto" and winner.detected_mix_type not in _AUTO_ACCEPT_MIX_TYPES:
+        decision = DecisionOutcome(decision="review", reason="not_extended_mix")
+        confidence = _confidence_from_gap(0, g_auto=g_auto)
 
     return RankedResult(
         ranked=ranked,

@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 Lane = Literal["hot", "cold"]
 Decision = Literal["auto", "review", "reject"]
 RetryStage = Literal["search", "download", "validation"]
-ReviewReason = Literal["confidence_gap", "stage_2_inconclusive", "failed_review"]
+ReviewReason = Literal["confidence_gap", "stage_2_inconclusive", "failed_review", "not_extended_mix"]
 
 
 class MixType(str, Enum):

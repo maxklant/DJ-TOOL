@@ -30,10 +30,19 @@ from shared.queue.events import MixType, TrackNormalized
 # Suffixes applied to the FIRST alias (the canonical without-mix base).
 # Order matters only for cache-hit warmth; queries fire in parallel.
 _PRIMARY_SUFFIXES: tuple[str, ...] = (
-    "",            # bare baseline — catches obscure uploads
-    "FLAC",        # lossless preference
-    "Extended",    # DJ-format preference (not "Extended Mix" — too specific)
+    "",             # bare baseline — catches obscure uploads
+    "FLAC",         # lossless preference
+    "Extended",     # DJ-format preference
+    "Extended Mix", # catches uploads that spell it out in full
 )
+
+# Suffixes applied to the LAST qualifying secondary alias (the lead-artist
+# or title+remixer form). For multi-artist tracks the lead-artist alias
+# ("dom dolla eat your man") is often the only query that hits Soulseek
+# because the canonical form bundles too many tokens. Without format-hint
+# suffixes that alias only fires bare — missing FLAC/Extended Mix files
+# that are found when "FLAC" or "Extended" is present in the query.
+_SECONDARY_SUFFIXES: tuple[str, ...] = ("FLAC", "Extended", "Extended Mix")
 
 
 def base_query_from_event(event: TrackNormalized) -> str:
@@ -80,13 +89,15 @@ def build_queries(event: TrackNormalized) -> list[str]:
 
     Layout:
         - First alias (canonical without-mix): full suffix expansion
-            <alias>, <alias> FLAC, <alias> Extended
+            <alias>, <alias> FLAC, <alias> Extended, <alias> Extended Mix
         - All subsequent aliases (reverse, title-only, lead-artist-or-remixer
             + title, title + remixer): bare-only, one query each.
+        - Last multi-word alias that differs from the primary: also gets
+            FLAC + Extended suffixes (secondary expansion).
 
     Diacritics are stripped from every emitted query (slskd's index is
     ASCII-friendly). Duplicates are collapsed preserving order. Empty
-    aliases are skipped. Typical output: 5-8 unique queries.
+    aliases are skipped. Typical output: 6-12 unique queries.
     """
     aliases = list(event.aliases) if event.aliases else []
     bases: list[str] = []
@@ -127,15 +138,28 @@ def build_queries(event: TrackNormalized) -> list[str]:
     for base in bases:
         add(base)
 
+    # Secondary suffix expansion: apply FLAC + Extended to the LAST multi-word
+    # alias that differs from the primary. For multi-artist tracks this is the
+    # lead-artist form ("dom dolla eat your man"), which is the most precise
+    # Soulseek query but previously only fired bare — missing FLAC and Extended
+    # Mix files. Title-only aliases (single word) are skipped: "track FLAC"
+    # is too broad and generates false positives.
+    for base in reversed(bases):
+        if base != primary and len(base.split()) >= 2:
+            for suffix in _SECONDARY_SUFFIXES:
+                add(f"{base} {suffix}")
+            break
+
     return queries
 
 
 def query_count() -> int:
-    """Maximum queries per track. Variable in practice (5-8) because dedup
+    """Maximum queries per track. Variable in practice (6-12) because dedup
     may collapse aliases with each other when the artist string is empty
     or matches the title. Tests/metrics use this as the contract ceiling."""
-    # 3 suffixes on primary + up to 5 additional bare aliases = 8 max.
-    return len(_PRIMARY_SUFFIXES) + 5
+    # 4 suffixes on primary + up to 5 additional bare aliases
+    # + 3 secondary suffixes on the last qualifying alias = 12 max.
+    return len(_PRIMARY_SUFFIXES) + 5 + len(_SECONDARY_SUFFIXES)
 
 
 __all__ = [

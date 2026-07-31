@@ -1,6 +1,6 @@
 // Playlist deep-dive — per-playlist view: header + per-bucket counts +
 // all tracks (paged by bucket) + retry buttons for failed rows.
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -8,6 +8,7 @@ import {
   playlistQueryKey,
   trackQueryKey,
 } from "@/api/client";
+import { Refresh } from "@/shared/icons";
 import {
   BUCKETS,
   BUCKET_LABELS,
@@ -46,11 +47,22 @@ export function Playlist() {
 }
 
 function PlaylistBody({ playlistId }: { playlistId: string }) {
+  const qc = useQueryClient();
   const setView = useUiStore((s) => s.setView);
   const [bucket, setBucket] = useState<Bucket>("done");
   const filters = useUiStore((s) => s.playlistFilters);
   const setFilters = useUiStore((s) => s.setPlaylistFilters);
   const extras = filtersToApiExtras(filters);
+
+  const retryAll = useMutation({
+    mutationFn: () => api.retryAllFailed(playlistId),
+    onSuccess: () => {
+      for (const b of BUCKETS) {
+        qc.invalidateQueries({ queryKey: trackQueryKey(b) });
+      }
+      qc.invalidateQueries({ queryKey: playlistQueryKey(playlistId) });
+    },
+  });
 
   const playlistQuery = useQuery({
     queryKey: playlistQueryKey(playlistId),
@@ -120,14 +132,31 @@ function PlaylistBody({ playlistId }: { playlistId: string }) {
         <TrackFilterBar value={filters} onChange={setFilters} />
 
         <section>
-          <div className="mb-2 flex items-baseline justify-between">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <h2 className="text-label flex items-center gap-2">
               <LibraryIcon className="h-3 w-3 text-accent" />
               {BUCKET_LABELS[bucket]} · {tracksQuery.data?.total ?? rows.length}
             </h2>
-            <span className="text-2xs font-mono text-neutral-600">
-              Click a row to open the inspector
-            </span>
+            <div className="flex items-center gap-3">
+              {bucket === "failed" && (tracksQuery.data?.total ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => retryAll.mutate()}
+                  disabled={retryAll.isPending || retryAll.isSuccess}
+                  className="inline-flex items-center gap-1.5 rounded border border-accent/40 px-2.5 py-1 font-mono text-2xs uppercase tracking-wider text-accent transition hover:bg-accent/10 disabled:opacity-60"
+                >
+                  <Refresh className="h-3 w-3" />
+                  {retryAll.isPending
+                    ? "Queuing…"
+                    : retryAll.isSuccess
+                      ? `Queued ${retryAll.data?.retried ?? ""} ✓`
+                      : "Retry all failed"}
+                </button>
+              )}
+              <span className="text-2xs font-mono text-neutral-600">
+                Click a row to open the inspector
+              </span>
+            </div>
           </div>
           <TrackTable
             tracks={rows.map((t) => ({

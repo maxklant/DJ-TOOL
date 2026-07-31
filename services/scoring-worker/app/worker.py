@@ -272,7 +272,7 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
                 lane="hot",
                 track_id=event.track_id,
                 candidate_ids=ranked_ids,
-                reason="confidence_gap",
+                reason=result.decision_outcome.reason or "confidence_gap",
                 queued_at=self._now(),
             )
             await self.publisher.publish(out)

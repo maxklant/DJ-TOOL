@@ -213,6 +213,25 @@ def test_pre_score_rejected_sits_at_end_of_ranked_list():
     assert result.gap_to_runner_up == result.winner.score
 
 
+def test_tiebreak_prefers_extended_over_flac_original_at_equal_score():
+    """Extended MP3-320 (100+30=130) must beat Original FLAC (80+50=130).
+    The DJ pipeline exists to find Extended Mixes; mix-type fidelity wins
+    over format fidelity when scores are equal."""
+    candidates = [
+        _cand("orig_flac", filename="Artist - Title (Original Mix).flac"),
+        _cand("ext_320",   filename="Artist - Title (Extended Mix).mp3",
+              codec="mp3", bitrate=320),
+    ]
+    result = rank_candidates(
+        candidates,
+        track_title="Title",
+        requested_mix_type=MixType.UNKNOWN,
+    )
+    assert result.winner is not None
+    assert result.winner.score == 130
+    assert result.winner.detected_mix_type == MixType.EXTENDED
+
+
 def test_tiebreak_is_deterministic_by_candidate_id():
     """Two identical candidates → winner is the one with the smaller UUID
     (stringwise). Replay must produce the same winner."""

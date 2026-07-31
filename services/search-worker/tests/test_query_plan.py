@@ -1,8 +1,10 @@
 """Unit tests for the deterministic query plan.
 
-Per DOMAIN_RULES.md rev 2 + 2026-06-07 multi-alias expansion:
-  - First alias gets full suffix expansion (bare + FLAC + Extended)
-  - Every other alias is fired bare-only
+Per DOMAIN_RULES.md rev 2 + 2026-06-07 multi-alias expansion + 2026-07-21 tweaks:
+  - First alias gets full suffix expansion (bare + FLAC + Extended + Extended Mix)
+  - Every other alias is fired bare-only, EXCEPT the last multi-word alias that
+    differs from the primary — it also gets FLAC + Extended + Extended Mix
+    (secondary expansion)
   - Diacritics stripped from all queries
   - Duplicates collapsed preserving order
 """
@@ -18,13 +20,13 @@ from shared.queue.events import MixType
 from tests.conftest import make_track_normalized
 
 
-def test_query_count_ceiling_is_eight():
-    """3 suffixes on primary + up to 5 bare aliases = 8 max."""
-    assert query_count() == 8
+def test_query_count_ceiling():
+    """4 suffixes on primary + up to 5 bare aliases + 3 secondary suffixes = 12 max."""
+    assert query_count() == 12
 
 
 def test_primary_alias_gets_full_suffix_expansion():
-    """The first alias is fired bare + FLAC + Extended."""
+    """The first alias is fired bare + FLAC + Extended + Extended Mix."""
     event = make_track_normalized(
         mix_type=MixType.UNKNOWN,
         normalized_query="deadmau5 strobe",
@@ -34,11 +36,13 @@ def test_primary_alias_gets_full_suffix_expansion():
     assert "deadmau5 strobe" in queries
     assert "deadmau5 strobe FLAC" in queries
     assert "deadmau5 strobe Extended" in queries
+    assert "deadmau5 strobe Extended Mix" in queries
 
 
-def test_secondary_aliases_fire_bare_only():
-    """The reverse/title-only/lead-artist aliases get one query each, no
-    FLAC/Extended suffix expansion."""
+def test_secondary_aliases_fire_bare_only_except_lead_artist():
+    """The reverse/title-only aliases fire bare-only.
+    The LAST qualifying multi-word alias (lead-artist form) also gets
+    FLAC + Extended secondary expansion."""
     event = make_track_normalized(
         mix_type=MixType.UNKNOWN,
         normalized_query="dom dolla nelly furtado eat your man",
@@ -53,8 +57,12 @@ def test_secondary_aliases_fire_bare_only():
     assert queries.count("eat your man dom dolla nelly furtado") == 1
     assert queries.count("eat your man") == 1
     assert queries.count("dom dolla eat your man") == 1
+    # title-only single-word alias does NOT get secondary expansion
     assert "eat your man FLAC" not in queries
-    assert "dom dolla eat your man Extended" not in queries
+    # lead-artist alias ("dom dolla eat your man") DOES get secondary expansion
+    assert "dom dolla eat your man FLAC" in queries
+    assert "dom dolla eat your man Extended" in queries
+    assert "dom dolla eat your man Extended Mix" in queries
 
 
 def test_remix_query_for_grooveyard_mary_go_wild():
@@ -125,6 +133,9 @@ def test_build_queries_falls_back_to_normalized_query_when_aliases_empty():
     assert "solo artist track" in queries
     assert "solo artist track FLAC" in queries
     assert "solo artist track Extended" in queries
+    assert "solo artist track Extended Mix" in queries
+    # No secondary expansion when there are no aliases (primary path only).
+    assert queries.count("solo artist track FLAC") == 1
 
 
 def test_build_queries_strips_whitespace():
@@ -145,7 +156,9 @@ def test_duplicates_collapsed_preserving_order():
         aliases=["alpha", "alpha", "alpha"],
     )
     queries = build_queries(event)
-    assert queries == ["alpha", "alpha FLAC", "alpha Extended"]
+    # 4 primary suffixes; all aliases collapse to the same base so no
+    # secondary expansion fires (base == primary).
+    assert queries == ["alpha", "alpha FLAC", "alpha Extended", "alpha Extended Mix"]
     assert len(queries) == len(set(queries))
 
 

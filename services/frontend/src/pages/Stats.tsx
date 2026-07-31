@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   api,
   auditDiskQueryKey,
+  gearQueryKey,
   statsQueryKey,
 } from "@/api/client";
 import type {
@@ -51,6 +52,12 @@ export function Stats() {
           )}
         </section>
 
+        <GearSlotsSection
+          hotActive={data?.hot_active ?? 0}
+          coldActive={data?.cold_active ?? 0}
+          isPending={isPending || !data}
+        />
+
         <section className="grid gap-5 lg:grid-cols-2">
           <ThroughputCard buckets={data?.exports_per_hour ?? []} last24h={data?.exports_last_24h ?? 0} />
           <StatusHistogramCard
@@ -62,6 +69,89 @@ export function Stats() {
 
         <AuditDiskSection />
       </div>
+    </div>
+  );
+}
+
+function GearSlotsSection({
+  hotActive,
+  coldActive,
+  isPending,
+}: {
+  hotActive: number;
+  coldActive: number;
+  isPending: boolean;
+}) {
+  const { data: gear } = useQuery({
+    queryKey: gearQueryKey,
+    queryFn: () => api.getGear(),
+    refetchInterval: STATS_POLL_INTERVAL_MS,
+  });
+
+  const caps = gear ? gear.caps[gear.gear] : null;
+
+  return (
+    <section>
+      <h2 className="text-label mb-2">Gear slots active</h2>
+      {isPending || !gear || !caps ? (
+        <div className="card h-16 animate-pulse rounded-md" />
+      ) : (
+        <div className="card flex items-center gap-6 rounded-md p-4">
+          <span className="rounded bg-surface-border px-2 py-0.5 font-mono text-xs uppercase tracking-wider text-neutral-300">
+            {gear.gear}
+          </span>
+          <LaneSlots lane="hot" active={hotActive} cap={caps.hot} />
+          <LaneSlots lane="cold" active={coldActive} cap={caps.cold} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LaneSlots({
+  lane,
+  active,
+  cap,
+}: {
+  lane: "hot" | "cold";
+  active: number;
+  cap: number;
+}) {
+  const atCap = cap > 0 && active >= cap;
+  return (
+    <div className="flex items-center gap-2">
+      <span className="font-mono text-2xs uppercase tracking-wider text-neutral-500">
+        {lane}
+      </span>
+      <div className="flex gap-1">
+        {cap === 0 ? (
+          <span className="font-mono text-2xs text-neutral-600">paused</span>
+        ) : (
+          Array.from({ length: cap }, (_, i) => (
+            <div
+              key={i}
+              className={
+                "h-3 w-3 rounded-sm " +
+                (i < active
+                  ? atCap
+                    ? "bg-signal-warn"
+                    : "bg-accent"
+                  : "bg-surface-border")
+              }
+            />
+          ))
+        )}
+      </div>
+      {cap > 0 && (
+        <span
+          className={
+            "font-mono text-xs " +
+            (atCap ? "text-signal-warn" : "text-neutral-400")
+          }
+        >
+          {active}/{cap}
+        </span>
+      )}
     </div>
   );
 }

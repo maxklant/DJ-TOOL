@@ -10,11 +10,13 @@ from shared.worker.phase import (
     get_track_phase,
     set_track_phase,
 )
+from shared.worker.semaphore import ReplaceableSemaphore
 
 __all__ = [
     "BaseWorker",
     "DEFAULT_PHASE_TTL_S",
     "PHASE_KEY_FMT",
+    "ReplaceableSemaphore",
     "get_track_phase",
     "set_track_phase",
 ]

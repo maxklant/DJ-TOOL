@@ -36,6 +36,7 @@ Spotify playlist URL
 ```
 
 **Highlights:**
+
 - 🎵 **DJ-grade only** — FLAC or 320 kbps MP3, nothing lower
 - 🥁 **BPM + Camelot key** embedded in every file (librosa-derived, Rekordbox reads it)
 - 🤖 **Tinder-style review** when the scoring engine isn't sure which candidate is the right one
@@ -49,14 +50,14 @@ Spotify playlist URL
 
 ## Prerequisites
 
-| Requirement | Why |
-|---|---|
-| **Docker Desktop** (≥6 GB RAM allocated) | Runs Postgres, Redis, slskd, and 10+ worker services |
-| **Node 20+** | Frontend dev server (Vite) |
-| **A Spotify developer app** ([create one here](https://developer.spotify.com/dashboard)) | Reads playlists via the official API |
-| **A Soulseek account** ([slsknet.org](https://www.slsknet.org)) | Where the audio actually comes from |
-| **~10 GB disk** for a meaningful library | Audio files |
-| Python 3.12+ (optional) | Only needed to run the test suite locally |
+| Requirement                                                                                   | Why                                                  |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Docker Desktop** (≥6 GB RAM allocated)                                               | Runs Postgres, Redis, slskd, and 10+ worker services |
+| **Node 20+**                                                                            | Frontend dev server (Vite)                           |
+| **A Spotify developer app** ([create one here](https://developer.spotify.com/dashboard)) | Reads playlists via the official API                 |
+| **A Soulseek account** ([slsknet.org](https://www.slsknet.org))                          | Where the audio actually comes from                  |
+| **~10 GB disk** for a meaningful library                                                | Audio files                                          |
+| Python 3.12+ (optional)                                                                       | Only needed to run the test suite locally            |
 
 Spotify's audio-features endpoint is **dead** for new apps (Spotify deprecated it in late 2024). BPM/Key comes from local librosa analysis after download — works for any track regardless of Spotify metadata.
 
@@ -74,13 +75,13 @@ cp .env.example .env
 
 Edit `.env` and fill in:
 
-| Key | What to put |
-|---|---|
-| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | From your Spotify dev app |
-| `SPOTIFY_REDIRECT_URI` | Add `http://127.0.0.1:8000/auth/spotify/callback` in the Spotify dev console too |
-| `SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD` | Your Soulseek login (slskd creates the account on first connect if it doesn't exist) |
-| `SLSKD_API_KEY` | Any random 64-character string |
-| `MUSIC_LIBRARY_HOST` / `ARCHIVE_HOST` / `EXPORT_HOST` / `DOWNLOADS_HOST` | Absolute paths on your host where files live (Windows: `C:/dj-tool/library` etc.) |
+| Key                                                                              | What to put                                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`                                | From your Spotify dev app                                                            |
+| `SPOTIFY_REDIRECT_URI`                                                         | Add`http://127.0.0.1:8000/auth/spotify/callback` in the Spotify dev console too    |
+| `SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD`                                | Your Soulseek login (slskd creates the account on first connect if it doesn't exist) |
+| `SLSKD_API_KEY`                                                                | Any random 64-character string                                                       |
+| `MUSIC_LIBRARY_HOST` / `ARCHIVE_HOST` / `EXPORT_HOST` / `DOWNLOADS_HOST` | Absolute paths on your host where files live (Windows:`C:/dj-tool/library` etc.)   |
 
 Leave the `*_PATH` keys (container-internal mount points) and the `POSTGRES_*` / `REDIS_*` defaults alone unless you know what you're doing.
 
@@ -89,11 +90,13 @@ Leave the `*_PATH` keys (container-internal mount points) and the `POSTGRES_*` /
 The workers bind-mount these — they have to pre-exist.
 
 **Windows (PowerShell):**
+
 ```powershell
 mkdir C:/dj-tool/library, C:/dj-tool/archive, C:/dj-tool/export, C:/dj-tool/downloads, C:/dj-tool/downloads/incomplete
 ```
 
 **macOS / Linux:**
+
 ```bash
 mkdir -p ~/dj-tool/{library,archive,export,downloads/incomplete}
 # then update the *_HOST paths in .env accordingly
@@ -164,6 +167,7 @@ docker compose ps
 In the topbar, paste a Spotify playlist URL or ID and click **Import**. The pipeline takes it from there.
 
 Or via API:
+
 ```bash
 curl -X POST http://localhost:8000/ingest/spotify \
   -H "Content-Type: application/json" \
@@ -172,20 +176,21 @@ curl -X POST http://localhost:8000/ingest/spotify \
 
 ### Watch it work
 
-| Page | What it shows |
-|---|---|
-| **Home** | Pipeline state per bucket, top of the review queue, recent exports, failed tracks |
-| **Library** | All tracks across all playlists, filter by BPM / key / length / playlist, search artist+title |
-| **Playlist** | Per-playlist deep-dive: bucket counts, all tracks, per-track retry |
-| **Review** | Tinder-style swipe deck for ambiguous candidates (← reject, → approve, ↑ archive alternate) |
-| **Track inspector** | Click any row → candidates list, downloads, retry log, audio preview |
-| **Stats** | Worker heartbeats, status histogram, 24h export sparkline, disk reconciliation |
-| **Settings** | Live-editable thresholds, no restart needed |
-| **Logs** | Real-time event stream (WebSocket) |
+| Page                      | What it shows                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Home**            | Pipeline state per bucket, top of the review queue, recent exports, failed tracks              |
+| **Library**         | All tracks across all playlists, filter by BPM / key / length / playlist, search artist+title  |
+| **Playlist**        | Per-playlist deep-dive: bucket counts, all tracks, per-track retry                             |
+| **Review**          | Tinder-style swipe deck for ambiguous candidates (← reject, → approve, ↑ archive alternate) |
+| **Track inspector** | Click any row → candidates list, downloads, retry log, audio preview                          |
+| **Stats**           | Worker heartbeats, status histogram, 24h export sparkline, disk reconciliation                 |
+| **Settings**        | Live-editable thresholds, no restart needed                                                    |
+| **Logs**            | Real-time event stream (WebSocket)                                                             |
 
 ### Throughput
 
 The **gear lever** in the topbar controls concurrency:
+
 - `quiet` — 1 hot + 1 cold (won't saturate your machine)
 - `normal` — 3 hot + 1 cold (good baseline)
 - `turbo` — 6 hot + 2 cold (use this for big imports)
@@ -195,6 +200,7 @@ Workers re-read the gear on every tick — change takes effect in seconds.
 ### Where the files end up
 
 `<EXPORT_HOST>/<playlist name>/` contains:
+
 - The audio files (FLAC or MP3 320), tagged with BPM + Camelot key
 - `MISSING.txt` — tracks that couldn't be downloaded (with reason)
 
@@ -206,13 +212,13 @@ Drag the folder into Rekordbox. It reads the embedded tags directly.
 
 The Settings page exposes these without needing a container restart:
 
-| Setting | What it does | Default |
-|---|---|---|
-| `G_AUTO` | Confidence gap to auto-approve a candidate | 25 |
-| `S_MIN` | Minimum top score to be eligible for auto/review | 60 |
-| `S_REJECT` | Top score below this → hard reject | 30 |
-| `MIN_MP3_BITRATE_KBPS` | MP3 floor; FLAC always allowed | 320 |
-| `STUCK_THRESHOLD_MINUTES` | How long a `DOWNLOADING` track can sit before the watchdog resets it | 30 |
+| Setting                     | What it does                                                          | Default |
+| --------------------------- | --------------------------------------------------------------------- | ------- |
+| `G_AUTO`                  | Confidence gap to auto-approve a candidate                            | 25      |
+| `S_MIN`                   | Minimum top score to be eligible for auto/review                      | 60      |
+| `S_REJECT`                | Top score below this → hard reject                                   | 30      |
+| `MIN_MP3_BITRATE_KBPS`    | MP3 floor; FLAC always allowed                                        | 320     |
+| `STUCK_THRESHOLD_MINUTES` | How long a`DOWNLOADING` track can sit before the watchdog resets it | 30      |
 
 ---
 
@@ -280,14 +286,14 @@ Some integration tests need a local Postgres at `localhost:5432` (e.g. for the w
 
 ## Troubleshooting
 
-| Symptom | Likely fix |
-|---|---|
-| `curl health` returns nothing | `docker compose ps` — check the api container is healthy. First boot takes ~30 s for the migration to run. |
-| `slskd` won't log in | Check `SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD` in `.env`. Soulseek bans for repeated failed logins — use the actual Soulseek client once to confirm the credentials work. |
-| Many tracks land in `failed_review` | Spotify-only releases or niche tracks often don't exist on Soulseek in DJ-grade quality. Check the track inspector — if zero candidates, it's a real miss. |
-| Stuck on "downloading" forever | The watchdog should reset it within 30 min. Or click **Retry** in the UI to force it. |
-| Cover art doesn't show | Spotify rate-limit. Resolved URLs cache 7 days in Redis — should clear up quickly. |
-| BPM/Key showing `—` in the table | Track hasn't been through metadata-worker yet (only `exported` tracks have them). Or run **Backfill features** on the playlist page. |
+| Symptom                              | Likely fix                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `curl health` returns nothing      | `docker compose ps` — check the api container is healthy. First boot takes ~30 s for the migration to run.                                                                        |
+| `slskd` won't log in               | Check`SLSKD_SLSK_USERNAME` / `SLSKD_SLSK_PASSWORD` in `.env`. Soulseek bans for repeated failed logins — use the actual Soulseek client once to confirm the credentials work. |
+| Many tracks land in`failed_review` | Spotify-only releases or niche tracks often don't exist on Soulseek in DJ-grade quality. Check the track inspector — if zero candidates, it's a real miss.                          |
+| Stuck on "downloading" forever       | The watchdog should reset it within 30 min. Or click**Retry** in the UI to force it.                                                                                           |
+| Cover art doesn't show               | Spotify rate-limit. Resolved URLs cache 7 days in Redis — should clear up quickly.                                                                                                  |
+| BPM/Key showing`—` in the table   | Track hasn't been through metadata-worker yet (only`exported` tracks have them). Or run **Backfill features** on the playlist page.                                          |
 
 ---
 

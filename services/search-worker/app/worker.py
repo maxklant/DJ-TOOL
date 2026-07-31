@@ -1,4 +1,4 @@
-"""search-worker — fans out 5 slskd queries per `track.normalized`, persists
+"""search-worker — fans out 6-12 slskd queries per `track.normalized`, persists
 candidate rows, emits `search.completed`.
 
 Flow per event:
@@ -66,11 +66,15 @@ logger = logging.getLogger("search-worker")
 SEARCH_NAMESPACE = uuid.UUID("c4e1a8d2-9f3b-4d5c-8a7e-2b6f5c4d3a1f")
 
 
-# V1 stop-early threshold. Once the accumulated, deduplicated pool reaches
-# this many files, the remaining queries are skipped. Cheaper than running
-# all 5 queries for popular tracks; for sparse tracks the threshold is rarely
-# hit so all 5 queries run.
-EARLY_STOP_RESULT_COUNT = 10
+# Stop-early threshold: once the accumulated deduplicated pool reaches this
+# many files, remaining queries are cancelled. Set high enough that the
+# Extended-suffix query and lead-artist alias always complete before the
+# stop fires — those are typically queries 3 and 7 in the list, and the
+# first few bare queries can easily return 10+ files for popular tracks.
+# At 50 the early-stop almost never triggers (typical per-track candidate
+# count is 5-30), so all queries always run and the Extended-Mix candidates
+# are always considered by the scorer.
+EARLY_STOP_RESULT_COUNT = 50
 
 
 # Per-query timeout from WORKER_CONTRACTS.md.

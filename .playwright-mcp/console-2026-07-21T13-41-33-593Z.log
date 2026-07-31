@@ -1,0 +1,316 @@
+[   84775ms] [ERROR] [vite] Internal Server Error
+  x Expected '</', got ')'
+      ,-[C:/Bureaublad/ALL PROJECTS(programming)/AI COMPANION APP/pixel-perfect-app/src/pages/ProjectDashboard.tsx:1680:1]
+ 1677 |                 </span>
+ 1678 |               );
+ 1679 |             })()
+ 1680 |             ) : t === 'kennis' ? (
+      :             ^
+ 1681 |               <span className="flex items-center justify-center gap-1">
+ 1682 |                 <Sparkles className="w-3 h-3" />
+ 1683 |                 {knItems.length > 0 ? `Kennis (${knItems.length})` : 'Kennis'}
+      `----
+
+
+Caused by:
+    Syntax Error
+ @ http://localhost:8080/@vite/client:701
+[   84781ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/src/pages/ProjectDashboard.tsx:0
+[  481622ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[  481849ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[  481849ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[  482661ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/affirmations/generate:0
+[  498996ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[  499181ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[  499181ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[  499978ms] [WARNING] [useAgents] API unavailable, using mock data @ http://localhost:8080/src/hooks/use-agents.ts:223
+[  506637ms] [ERROR] Warning: Function components cannot be given refs. Attempts to access this ref will fail. Did you mean to use React.forwardRef()?%s%s 
+
+Check the render method of `PopChild`. 
+    at ProjectCard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:9838:24)
+    at PopChildMeasure (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7750:23)
+    at PopChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7776:21)
+    at PresenceChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7824:24)
+    at AnimatePresence (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7903:26)
+    at div
+    at div
+    at div
+    at ProjectDashboard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:14153:37)
+    at ProtectedRoute (http://localhost:8080/src/components/ProtectedRoute.tsx:28:34)
+    at RenderedRoute (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4088:5)
+    at Routes (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4558:5)
+    at AuthProvider (http://localhost:8080/src/hooks/use-auth.tsx:49:32)
+    at Router (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4501:15)
+    at BrowserRouter (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:5247:5)
+    at Provider (http://localhost:8080/node_modules/.vite/deps/chunk-DYDPZKQJ.js?v=bd74aea6:48:15)
+    at TooltipProvider (http://localhost:8080/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=bd74aea6:58:5)
+    at QueryClientProvider (http://localhost:8080/node_modules/.vite/deps/@tanstack_react-query.js?v=bd74aea6:3168:3)
+    at App @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:520
+[  517454ms] ReferenceError: serverStatus is not defined
+    at ProjectWorkspace (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:6721:9)
+    at renderWithHooks (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:11548:26)
+    at mountIndeterminateComponent (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:14926:21)
+    at beginWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:15914:22)
+    at HTMLUnknownElement.callCallback2 (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3674:22)
+    at Object.invokeGuardedCallbackDev (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3699:24)
+    at invokeGuardedCallback (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3733:39)
+    at beginWork$1 (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19765:15)
+    at performUnitOfWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19198:20)
+    at workLoopSync (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19137:13)
+[  517482ms] ReferenceError: serverStatus is not defined
+    at ProjectWorkspace (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:6721:9)
+    at renderWithHooks (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:11548:26)
+    at mountIndeterminateComponent (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:14926:21)
+    at beginWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:15914:22)
+    at HTMLUnknownElement.callCallback2 (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3674:22)
+    at Object.invokeGuardedCallbackDev (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3699:24)
+    at invokeGuardedCallback (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:3733:39)
+    at beginWork$1 (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19765:15)
+    at performUnitOfWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19198:20)
+    at workLoopSync (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19137:13)
+[  517559ms] [ERROR] The above error occurred in the <ProjectWorkspace> component:
+
+    at ProjectWorkspace (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:6465:29)
+    at PresenceChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7824:24)
+    at AnimatePresence (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7903:26)
+    at div
+    at ProjectDashboard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:14153:37)
+    at ProtectedRoute (http://localhost:8080/src/components/ProtectedRoute.tsx:28:34)
+    at RenderedRoute (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4088:5)
+    at Routes (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4558:5)
+    at AuthProvider (http://localhost:8080/src/hooks/use-auth.tsx:49:32)
+    at Router (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4501:15)
+    at BrowserRouter (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:5247:5)
+    at Provider (http://localhost:8080/node_modules/.vite/deps/chunk-DYDPZKQJ.js?v=bd74aea6:48:15)
+    at TooltipProvider (http://localhost:8080/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=bd74aea6:58:5)
+    at QueryClientProvider (http://localhost:8080/node_modules/.vite/deps/@tanstack_react-query.js?v=bd74aea6:3168:3)
+    at App
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries. @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:14031
+[  517616ms] ReferenceError: serverStatus is not defined
+    at ProjectWorkspace (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:6721:9)
+    at renderWithHooks (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:11548:26)
+    at mountIndeterminateComponent (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:14926:21)
+    at beginWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:15914:22)
+    at beginWork$1 (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19753:22)
+    at performUnitOfWork (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19198:20)
+    at workLoopSync (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19137:13)
+    at renderRootSync (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:19116:15)
+    at recoverFromConcurrentError (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:18736:28)
+    at performSyncWorkOnRoot (http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:18879:28)
+[ 2200892ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 2203878ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 2203969ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WellnessWidget.tsx:0
+[ 2203969ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WaterWidget.tsx:0
+[ 2206189ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/BreathingTimer.tsx:0
+[ 2206194ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/wellnessLog.ts:0
+[ 2206194ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/storeItems.ts:0
+[ 2206225ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/CollectionGrid.tsx:0
+[ 2206226ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/PersonCard.tsx:0
+[ 2206226ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/Woordraad.tsx:0
+[ 2206227ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/TriviaGame.tsx:0
+[ 2206230ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/TwoTruthsGame.tsx:0
+[ 2206231ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/PomodoroTimer.tsx:0
+[ 2206232ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/pomodoroTimer.ts:0
+[ 2206236ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/wishlist.ts:0
+[ 2206236ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/readingTracker.ts:0
+[ 2206236ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/DailyVocab.tsx:0
+[ 2206237ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/languageLearning.ts:0
+[ 2206237ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/GratitudeWidget.tsx:0
+[ 2206237ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/gratitudeJournal.ts:0
+[ 2206239ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/MoodPicker.tsx:0
+[ 2206239ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/moodTracker.ts:0
+[ 2206240ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/emotionTracker.ts:0
+[ 2206240ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/budgetTracker.ts:0
+[ 2206241ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/:0
+[ 2206241ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/waterTracker.ts:0
+[ 2206263ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/assets/hero-avatar.png?import:0
+[ 2210637ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 2210998ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2210999ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2211350ms] [ERROR] Warning: Function components cannot be given refs. Attempts to access this ref will fail. Did you mean to use React.forwardRef()?%s%s 
+
+Check the render method of `PopChild`. 
+    at ProjectCard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:9838:24)
+    at PopChildMeasure (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7750:23)
+    at PopChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7776:21)
+    at PresenceChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7824:24)
+    at AnimatePresence (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7903:26)
+    at div
+    at div
+    at div
+    at ProjectDashboard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:14153:37)
+    at ProtectedRoute (http://localhost:8080/src/components/ProtectedRoute.tsx:28:34)
+    at RenderedRoute (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4088:5)
+    at Routes (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4558:5)
+    at AuthProvider (http://localhost:8080/src/hooks/use-auth.tsx:49:32)
+    at Router (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4501:15)
+    at BrowserRouter (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:5247:5)
+    at Provider (http://localhost:8080/node_modules/.vite/deps/chunk-DYDPZKQJ.js?v=bd74aea6:48:15)
+    at TooltipProvider (http://localhost:8080/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=bd74aea6:58:5)
+    at QueryClientProvider (http://localhost:8080/node_modules/.vite/deps/@tanstack_react-query.js?v=bd74aea6:3168:3)
+    at App @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:520
+[ 2215778ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/api/terminal/gitstatus?cwd=C%3A%5CBureaublad%5CALL%20PROJECTS(programming)%5CCorner%5Changout-hub-main%5Changout-hub-main:0
+[ 2215778ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 2215781ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/api/terminal/gitstatus?cwd=C%3A%5CBureaublad%5CALL%20PROJECTS(programming)%5CAI%20COMPANION%20APP%5Cpixel-perfect-app:0
+[ 2215781ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/api/terminal/gitstatus?cwd=C%3A%5CBureaublad%5CALL%20PROJECTS(programming)%5CBussen-web:0
+[ 2215782ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/api/terminal/gitstatus?cwd=C%3A%5CBureaublad%5CALL%20PROJECTS(programming)%5CSpotifyDjManager%5Cproject:0
+[ 2217327ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 2217584ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2217584ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2217834ms] [ERROR] Warning: Function components cannot be given refs. Attempts to access this ref will fail. Did you mean to use React.forwardRef()?%s%s 
+
+Check the render method of `PopChild`. 
+    at ProjectCard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:9838:24)
+    at PopChildMeasure (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7750:23)
+    at PopChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7776:21)
+    at PresenceChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7824:24)
+    at AnimatePresence (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7903:26)
+    at div
+    at div
+    at div
+    at ProjectDashboard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:14153:37)
+    at ProtectedRoute (http://localhost:8080/src/components/ProtectedRoute.tsx:28:34)
+    at RenderedRoute (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4088:5)
+    at Routes (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4558:5)
+    at AuthProvider (http://localhost:8080/src/hooks/use-auth.tsx:49:32)
+    at Router (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4501:15)
+    at BrowserRouter (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:5247:5)
+    at Provider (http://localhost:8080/node_modules/.vite/deps/chunk-DYDPZKQJ.js?v=bd74aea6:48:15)
+    at TooltipProvider (http://localhost:8080/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=bd74aea6:58:5)
+    at QueryClientProvider (http://localhost:8080/node_modules/.vite/deps/@tanstack_react-query.js?v=bd74aea6:3168:3)
+    at App @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:520
+[ 2225599ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 2227530ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 2227870ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2227875ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 2228493ms] [ERROR] Warning: Function components cannot be given refs. Attempts to access this ref will fail. Did you mean to use React.forwardRef()?%s%s 
+
+Check the render method of `PopChild`. 
+    at ProjectCard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:9838:24)
+    at PopChildMeasure (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7750:23)
+    at PopChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7776:21)
+    at PresenceChild (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7824:24)
+    at AnimatePresence (http://localhost:8080/node_modules/.vite/deps/framer-motion.js?v=bd74aea6:7903:26)
+    at div
+    at div
+    at div
+    at ProjectDashboard (http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:14153:37)
+    at ProtectedRoute (http://localhost:8080/src/components/ProtectedRoute.tsx:28:34)
+    at RenderedRoute (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4088:5)
+    at Routes (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4558:5)
+    at AuthProvider (http://localhost:8080/src/hooks/use-auth.tsx:49:32)
+    at Router (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4501:15)
+    at BrowserRouter (http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:5247:5)
+    at Provider (http://localhost:8080/node_modules/.vite/deps/chunk-DYDPZKQJ.js?v=bd74aea6:48:15)
+    at TooltipProvider (http://localhost:8080/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=bd74aea6:58:5)
+    at QueryClientProvider (http://localhost:8080/node_modules/.vite/deps/@tanstack_react-query.js?v=bd74aea6:3168:3)
+    at App @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:520
+[ 2300418ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[ 3216398ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 3221807ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/api/terminal/process/proj-bussen/output:0
+[ 3228374ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 3229636ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 3229670ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 3235755ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[ 3305698ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 3308001ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 3308238ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 3308238ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 3309287ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[ 5158081ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 5159626ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 5380774ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 5380775ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 5380808ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 5381463ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 5381575ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 5381576ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 5382108ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[ 8517280ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 8526760ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/:0
+[ 8530932ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[ 8531009ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/habitTracker.ts:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/photoMemories.ts:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/SleepTracker.tsx:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/sleepTracker.ts:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/voiceSettings.ts:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ui/dropdown-menu.tsx:0
+[ 8531010ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ActivityFeed.tsx:0
+[ 8531021ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/CompanionHealthScore.tsx:0
+[ 8531022ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/relationshipLevels.ts:0
+[ 8531022ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/RelationshipProgressBar.tsx:0
+[ 8531022ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/assets/hero-avatar.png?import:0
+[ 8531022ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/:0
+[ 8531024ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ConversationSearch.tsx:0
+[ 8531025ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/CompanionCompare.tsx:0
+[ 8531025ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ReactionPicker.tsx:0
+[ 8531026ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ReactionBar.tsx:0
+[ 8531026ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/ImageMessage.tsx:0
+[ 8531027ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/AnniversaryBanner.tsx:0
+[ 8531027ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/seasonalEvents.ts:0
+[ 8531028ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/GoalReminderBanner.tsx:0
+[ 8531029ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/anniversaryCheck.ts:0
+[ 8531029ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WeeklyInsights.tsx:0
+[ 8541384ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/MilestoneCelebration.tsx:0
+[ 8541384ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/SeasonalBanner.tsx:0
+[ 8541384ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/VoiceMessageRecorder.tsx:0
+[ 8541386ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/wellnessLog.ts:0
+[ 8541387ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/CollectionGrid.tsx:0
+[ 8541387ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/PersonCard.tsx:0
+[ 8541387ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/GiftPanel.tsx:0
+[ 8541387ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/VoiceCallMode.tsx:0
+[ 8541387ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/emotionTracker.ts:0
+[ 8541495ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/gratitudeJournal.ts:0
+[ 8541543ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/waterTracker.ts:0
+[ 8541559ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WellnessWidget.tsx:0
+[ 8541560ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/PhotoShare.tsx:0
+[ 8541569ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/skillTree.ts:0
+[ 8541578ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WebTerminal.tsx:0
+[ 8541592ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/DailyAffirmation.tsx:0
+[ 8541599ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/companionCollections.ts:0
+[ 8541600ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/DailyVocab.tsx:0
+[ 8541614ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/languageLearning.ts:0
+[ 8541616ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/GratitudeWidget.tsx:0
+[ 8541617ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/MoodPicker.tsx:0
+[ 8541618ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/budgetTracker.ts:0
+[ 8541619ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/moodTracker.ts:0
+[ 8541687ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/Woordraad.tsx:0
+[ 8541687ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/TriviaGame.tsx:0
+[ 8541687ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/games/TwoTruthsGame.tsx:0
+[ 8541694ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/BreathingTimer.tsx:0
+[ 8541701ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/api-client.ts:0
+[ 8541702ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/WaterWidget.tsx:0
+[ 8541717ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/components/VoiceMessagePlayer.tsx:0
+[ 8541717ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/peopleProfiles.ts:0
+[ 8541717ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/src/lib/voiceMessages.ts:0
+[ 8542864ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[ 8543701ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[ 8543701ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[10453305ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[10453306ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[10461072ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[10464693ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[10464694ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[10465748ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[15896220ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[19567750ms] [ERROR] Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://localhost:8080/:0
+[19573977ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[19574123ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[19574124ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[19574729ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784641425434:12689
+[19764709ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784661057325:12686
+[19769560ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx?t=1784661062468:12701
+[20715235ms] [LOG] [vite] server connection lost. Polling for restart... @ http://localhost:8080/@vite/client:559
+[20721363ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:8080/node_modules/.vite/deps/chunk-T2SWDQEL.js?v=bd74aea6:21550
+[20728608ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[20728616ms] [WARNING] ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. @ http://localhost:8080/node_modules/.vite/deps/react-router-dom.js?v=bd74aea6:4392
+[20730763ms] [ERROR] WebSocket connection to 'ws://localhost:3001/shell' failed: Error during WebSocket handshake: Unexpected response code: 404 @ http://localhost:8080/src/pages/ProjectDashboard.tsx:12701
+[20748181ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/processes:0
+[20750583ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/ports?ports=5173,5174,5175,8081:0
+[20750584ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/processes:0
+[20754491ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/processes:0
+[20755469ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/ports?ports=5173,5174,5175,8081:0
+[20758481ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/processes:0
+[20760474ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://localhost:8080/api/terminal/ports?ports=5173,5174,5175,8081:0

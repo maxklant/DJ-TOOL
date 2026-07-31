@@ -13,6 +13,7 @@ from app.deps import get_db_engine, get_redis
 from app.logging_setup import configure_logging
 from app.routes import (
     cover_art_router,
+    diagnostics_router,
     ingest_router,
     playlists_router,
     review_router,
@@ -79,6 +80,7 @@ app.add_middleware(
 )
 
 app.include_router(system_router)
+app.include_router(diagnostics_router)
 app.include_router(tracks_router)
 app.include_router(cover_art_router)
 app.include_router(playlists_router)

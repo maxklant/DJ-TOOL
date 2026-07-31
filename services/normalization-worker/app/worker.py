@@ -70,12 +70,9 @@ class NormalizationWorker(BaseWorker[TrackDiscovered]):
         aliases = generate_aliases(event.artist, event.title, mix_type)
 
         sessionmaker = self._sessionmaker or _resolve_default_sessionmaker()
-        session = sessionmaker()
-        try:
+        async with sessionmaker() as session:
             track = await session.get(Track, event.track_id)
             if track is None:
-                # Surfacing as LookupError lets BaseWorker route to retry/DLQ
-                # rather than swallowing a real data-integrity issue.
                 raise LookupError(
                     f"track {event.track_id} not found in DB for normalization"
                 )
@@ -83,11 +80,6 @@ class NormalizationWorker(BaseWorker[TrackDiscovered]):
             if track.status == TrackStatus.DISCOVERED:
                 track.status = TrackStatus.NORMALIZED
             await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
 
         out = TrackNormalized(
             event_id=derive_normalized_event_id(event.event_id),

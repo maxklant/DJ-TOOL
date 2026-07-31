@@ -160,8 +160,22 @@ class BaseWorker(ABC, Generic[EventT]):
 
     async def run(self) -> None:
         await self.start()
+        _reclaim_ticks = 0
         while not self._stopping.is_set():
             await self._tick(block_ms=self.block_ms)
+            # Periodically re-run claim_stale to reclaim messages that were
+            # orphaned by container restarts between runs. claim_stale at
+            # startup only covers the initial boot; a long-running pipeline
+            # with frequent restarts leaves messages stranded in dead consumer
+            # PELs indefinitely. Every 60 ticks (~5 min at block_ms=5s) we
+            # sweep again. min_idle_ms=120_000 (2 min) avoids stealing from
+            # a live peer that's mid-tick on a slow event.
+            _reclaim_ticks += 1
+            if _reclaim_ticks >= 60:
+                _reclaim_ticks = 0
+                await self.consumer.claim_stale(
+                    min_idle_ms=120_000
+                )
 
     async def run_once(self) -> int:
         """Single-pass tick used by tests; never blocks on XREADGROUP."""

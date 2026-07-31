@@ -38,7 +38,13 @@ logger = logging.getLogger("review-seeder")
 
 # Reasons that produce review-queue rows (have candidates worth swiping).
 # failed_review skips queue insertion — those tracks have no candidates.
-_QUEUEABLE_REASONS: frozenset[str] = frozenset({"confidence_gap", "stage_2_inconclusive"})
+# not_extended_mix: a winner was found but it's not an Extended Mix, so
+# the user must confirm the version before it lands in the library.
+_QUEUEABLE_REASONS: frozenset[str] = frozenset({
+    "confidence_gap",
+    "stage_2_inconclusive",
+    "not_extended_mix",
+})
 
 
 class ReviewSeederWorker(BaseWorker[ReviewRequested]):

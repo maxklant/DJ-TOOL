@@ -4,6 +4,7 @@ Verifies:
   - confidence_gap event → review_queue row created
   - failed_review event → no row created (terminal failure, no candidates)
   - stage_2_inconclusive event → row created
+  - not_extended_mix event → row created (winner found but needs user confirm)
   - replay (same event again) → no duplicate row
   - end-to-end run via BaseWorker tick (ack + emit-nothing semantics)
 """
@@ -125,6 +126,32 @@ async def test_stage_2_inconclusive_creates_review_queue_row(
     ).scalars().all()
     assert len(rows) == 1
     assert rows[0].reason == "stage_2_inconclusive"
+
+
+async def test_not_extended_mix_creates_review_queue_row(
+    db_session, redis, db_sessionmaker
+):
+    """A winner was found but isn't an Extended Mix — still must be queued for
+    human confirmation. Previously `not_extended_mix` was not in
+    `_QUEUEABLE_REASONS` and would be silently dropped."""
+    track, candidate = await _seed_track_and_candidate(db_session)
+    event = make_review_requested(
+        track_id=track.id,
+        candidate_ids=[candidate.id],
+        reason="not_extended_mix",
+    )
+
+    worker = ReviewSeederWorker(redis, sessionmaker=db_sessionmaker)
+    await worker.handle(event)
+
+    rows = (
+        await db_session.execute(
+            select(ReviewQueueEntry).where(ReviewQueueEntry.track_id == track.id)
+        )
+    ).scalars().all()
+    assert len(rows) == 1
+    assert rows[0].reason == "not_extended_mix"
+    assert rows[0].candidate_id == candidate.id
 
 
 async def test_replay_is_idempotent(

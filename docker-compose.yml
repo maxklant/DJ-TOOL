@@ -136,12 +136,18 @@ services:
       retries: 2
       start_period: 60s
 
+  # Scaled to 3 replicas: each container holds an independent
+  # asyncio.Semaphore(6) for slskd searches → 18 concurrent search slots
+  # total. All replicas share the same "search-worker" consumer group; Redis
+  # XREADGROUP distributes messages across them automatically. container_name
+  # is omitted — Docker can't assign one name to multiple containers.
   search-worker:
     <<: *worker-base
     build:
       context: .
       dockerfile: services/search-worker/Dockerfile
-    container_name: dj-search-worker
+    deploy:
+      replicas: 3
     depends_on:
       redis:
         condition: service_healthy

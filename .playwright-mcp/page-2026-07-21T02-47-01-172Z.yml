@@ -1,0 +1,91 @@
+- generic [ref=f4e3]:
+  - banner [ref=f4e4]:
+    - generic [ref=f4e5]:
+      - button "dj-tool" [ref=f4e6] [cursor=pointer]
+      - generic [ref=f4e11]:
+        - generic [ref=f4e12]: ▸
+        - generic [ref=f4e13]: Home
+    - generic [ref=f4e14]:
+      - generic [ref=f4e16]:
+        - textbox "Spotify playlist URL or id" [ref=f4e17]:
+          - /placeholder: Drop Spotify playlist URL…
+        - button "Import playlist" [disabled] [ref=f4e18]: Import
+      - generic [ref=f4e23]: …
+      - generic [ref=f4e27]:
+        - generic [ref=f4e28]: Gear
+        - group "Concurrency gear" [ref=f4e29]:
+          - button "quiet" [ref=f4e31] [cursor=pointer]
+          - button "normal" [pressed] [ref=f4e32] [cursor=pointer]
+          - button "turbo" [ref=f4e33] [cursor=pointer]
+  - generic [ref=f4e34]:
+    - complementary [ref=f4e35]:
+      - navigation "Primary" [ref=f4e37]:
+        - button "Home h" [ref=f4e38] [cursor=pointer]:
+          - generic [ref=f4e41]: Home
+          - generic [ref=f4e42]: h
+        - button "Library l" [ref=f4e43] [cursor=pointer]:
+          - generic [ref=f4e48]: Library
+          - generic [ref=f4e49]: l
+        - button "Review r" [ref=f4e50] [cursor=pointer]:
+          - generic [ref=f4e53]: Review
+          - generic [ref=f4e54]: r
+        - button "Stats" [ref=f4e55] [cursor=pointer]
+        - button "Logs g" [ref=f4e59] [cursor=pointer]:
+          - generic [ref=f4e62]: Logs
+          - generic [ref=f4e63]: g
+        - button "Settings s" [ref=f4e64] [cursor=pointer]:
+          - generic [ref=f4e68]: Settings
+          - generic [ref=f4e69]: s
+      - generic [ref=f4e70]:
+        - generic [ref=f4e71]: Buckets
+        - navigation "Buckets" [ref=f4e75]:
+          - button "Pending 69" [ref=f4e76] [cursor=pointer]:
+            - generic [ref=f4e77]: Pending
+            - generic [ref=f4e80]: "69"
+          - button "In progress 0" [ref=f4e81] [cursor=pointer]:
+            - generic [ref=f4e82]: In progress
+            - generic [ref=f4e85]: "0"
+          - button "Review 0" [ref=f4e86] [cursor=pointer]:
+            - generic [ref=f4e87]: Review
+            - generic [ref=f4e90]: "0"
+          - button "Failed 0" [ref=f4e91] [cursor=pointer]:
+            - generic [ref=f4e92]: Failed
+            - generic [ref=f4e95]: "0"
+          - button "Done 0" [ref=f4e96] [cursor=pointer]:
+            - generic [ref=f4e97]: Done
+            - generic [ref=f4e100]: "0"
+      - generic [ref=f4e101]:
+        - generic [ref=f4e102]: Playlists
+        - paragraph [ref=f4e107]: Loading…
+    - main [ref=f4e108]:
+      - generic [ref=f4e111]:
+        - generic [ref=f4e112]:
+          - heading "Pipeline · live state" [level=2] [ref=f4e113]
+          - generic [ref=f4e114]: 5 buckets
+        - generic [ref=f4e115]:
+          - button "Pending 69 tracks" [ref=f4e116] [cursor=pointer]:
+            - generic [ref=f4e117]: Pending
+            - generic [ref=f4e121]:
+              - generic [ref=f4e122]: "69"
+              - generic [ref=f4e123]: tracks
+          - button "In progress 0 tracks" [ref=f4e124] [cursor=pointer]:
+            - generic [ref=f4e125]: In progress
+            - generic [ref=f4e129]:
+              - generic [ref=f4e130]: "0"
+              - generic [ref=f4e131]: tracks
+          - button "Review 0 tracks" [ref=f4e132] [cursor=pointer]:
+            - generic [ref=f4e133]: Review
+            - generic [ref=f4e137]:
+              - generic [ref=f4e138]: "0"
+              - generic [ref=f4e139]: tracks
+          - button "Failed 0 tracks" [ref=f4e140] [cursor=pointer]:
+            - generic [ref=f4e141]: Failed
+            - generic [ref=f4e145]:
+              - generic [ref=f4e146]: "0"
+              - generic [ref=f4e147]: tracks
+          - button "Done 0 tracks" [ref=f4e148] [cursor=pointer]:
+            - generic [ref=f4e149]: Done
+            - generic [ref=f4e153]:
+              - generic [ref=f4e154]: "0"
+              - generic [ref=f4e155]: tracks
+  - button "Open log drawer" [ref=f4e162] [cursor=pointer]: Logs
