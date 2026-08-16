@@ -88,3 +88,29 @@ def test_empty_artist_always_passes():
         track_artist="",
         candidate_filename="some random file.mp3",
     ) is True
+
+
+# --- Bug fixes -----------------------------------------------------------
+
+def test_underscore_separator_is_treated_as_word_boundary():
+    """Files using underscores as word separators should not block token matching."""
+    assert identity_match(
+        track_artist="TNT, Technoboy, Tuneboy",
+        candidate_filename="01-tnt_aka_technoboy_n_tuneboy_-_hear_thiz_mf_(extended_mix).mp3",
+    ) is True
+
+
+def test_diacritic_artist_matches_ascii_filename():
+    """Spotify diacritics (ë, ü) should match ASCII-stripped filenames."""
+    assert identity_match(
+        track_artist="Tiësto",
+        candidate_filename="Tiesto - Lay Low (Argy Remix) (Extended Mix).flac",
+    ) is True
+
+
+def test_diacritic_artist_u_umlaut():
+    """ü → u normalization."""
+    assert identity_match(
+        track_artist="Obskür",
+        candidate_filename="Obskur - Something (Extended Mix).mp3",
+    ) is True

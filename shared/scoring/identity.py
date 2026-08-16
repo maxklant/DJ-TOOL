@@ -19,6 +19,7 @@ lead in a filename.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # Words too short or too common to use as discriminating tokens.
 # "gry" is listed explicitly: it is a 3-char artist abbreviation that only
@@ -36,10 +37,21 @@ _STOP_WORDS: frozenset[str] = frozenset({
 _SPLIT_RE: re.Pattern[str] = re.compile(r"[\s,\-\.\&\(\)\[\]\/\\+_]+")
 
 
+def _normalize(s: str) -> str:
+    """NFD-decompose and drop non-ASCII to match diacritic variants.
+
+    Converts 'Tiësto' → 'Tiesto', 'Obskür' → 'Obskur'. Handles most
+    European diacritics. Characters like 'ø' that don't decompose to ASCII
+    are dropped, which may occasionally miss a token — the safe failure mode.
+    """
+    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode("ascii")
+
+
 def artist_tokens(track_artist: str) -> set[str]:
     """Return the set of significant lowercase tokens from a Spotify artist string.
 
-    Splits on common delimiters, lowercases, drops tokens shorter than 3 chars
+    Splits on common delimiters, lowercases, applies ASCII normalization to
+    handle diacritics (Tiësto → tiesto), drops tokens shorter than 3 chars
     or in the stop-word list. Returns an empty set for empty input.
 
     >>> artist_tokens("Blasterjaxx, Prezioso, GRY")
@@ -49,7 +61,7 @@ def artist_tokens(track_artist: str) -> set[str]:
     """
     if not track_artist:
         return set()
-    raw = _SPLIT_RE.split(track_artist.lower())
+    raw = _SPLIT_RE.split(_normalize(track_artist).lower())
     return {
         w for w in raw
         if len(w) >= 3 and w not in _STOP_WORDS
@@ -61,17 +73,23 @@ def identity_match(track_artist: str, candidate_filename: str) -> bool:
 
     Returns True (passes) when:
     - No artist tokens can be extracted (empty artist — can't discriminate).
-    - At least one artist token appears as a whole word (case-insensitive) in
-      the full candidate file path (which includes directory names).
+    - At least one artist token appears as a word (case-insensitive, treating
+      underscores as separators) in the full candidate file path.
 
     Returns False (reject) when artist tokens exist but none appear in the path.
+
+    Notes:
+    - Uses (?<![a-z0-9])...(?![a-z0-9]) instead of \\b to treat underscores
+      as word separators (common in Soulseek filenames).
+    - Normalizes both sides to ASCII to match diacritic variants (Tiësto →
+      tiesto).
     """
     tokens = artist_tokens(track_artist)
     if not tokens:
         return True  # can't discriminate — pass through
 
-    filename_lower = candidate_filename.lower()
+    filename_norm = _normalize(candidate_filename).lower()
     for token in tokens:
-        if re.search(rf"\b{re.escape(token)}\b", filename_lower):
+        if re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", filename_norm):
             return True
     return False
