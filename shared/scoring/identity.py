@@ -1,0 +1,73 @@
+"""Track-identity matching for candidate filename validation.
+
+The Soulseek search is keyword-based and returns broad results. A bare query
+for "Coconut" returns files for "Coconut Beach", "Coconut Grove Riddim", etc.
+These score identically to the real track and can win the ranking purely by
+having "Extended" in the filename and a 320-kbps bitrate.
+
+This module provides `identity_match()`: given the Spotify artist string and
+a candidate filename (full path as returned by slskd), return True if at least
+one significant artist token appears as a whole word in the path. If no artist
+tokens match, the candidate is a false positive from a loose keyword search.
+
+Why artist-only (not title): titles are shorter and more ambiguous ("CAVE",
+"Move", "Happiness"). Artist names are more unique and less likely to appear
+in unrelated filenames. A single artist-token hit is sufficient because
+multi-artist tracks like "ANOTR, Erik Bandt, Leven Kali" may only credit the
+lead in a filename.
+"""
+from __future__ import annotations
+
+import re
+
+# Words too short or too common to use as discriminating tokens.
+_STOP_WORDS: frozenset[str] = frozenset({
+    "the", "and", "feat", "ft", "vs", "van", "de", "von", "der",
+    "with", "mix", "edit", "dj", "pro", "lab", "all",
+    # Single-letter artist abbreviations / initials that are too ambiguous
+    "gry",
+})
+
+# Delimiters that separate artist names or words inside a name.
+_SPLIT_RE: re.Pattern[str] = re.compile(r"[\s,\-\.\&\(\)\[\]\/\\+_]+")
+
+
+def artist_tokens(track_artist: str) -> set[str]:
+    """Return the set of significant lowercase tokens from a Spotify artist string.
+
+    Splits on common delimiters, lowercases, drops tokens shorter than 3 chars
+    or in the stop-word list. Returns an empty set for empty input.
+
+    >>> artist_tokens("Blasterjaxx, Prezioso, GRY")
+    {'blasterjaxx', 'prezioso'}
+    >>> artist_tokens("Fred again.., Skrillex, Four Tet")
+    {'fred', 'again', 'skrillex', 'four', 'tet'}
+    """
+    if not track_artist:
+        return set()
+    raw = _SPLIT_RE.split(track_artist.lower())
+    return {
+        w for w in raw
+        if len(w) >= 3 and w not in _STOP_WORDS
+    }
+
+
+def identity_match(track_artist: str, candidate_filename: str) -> bool:
+    """Return True if the candidate filename is plausibly the right track.
+
+    Returns True (passes) when:
+    - No artist tokens can be extracted (empty artist — can't discriminate).
+    - At least one artist token appears as a whole word (case-insensitive) in
+      the full candidate file path (which includes directory names).
+
+    Returns False (reject) when artist tokens exist but none appear in the path.
+    """
+    tokens = artist_tokens(track_artist)
+    if not tokens:
+        return True  # can't discriminate — pass through
+
+    filename_lower = candidate_filename.lower()
+    for token in tokens:
+        if re.search(rf"\b{re.escape(token)}\b", filename_lower):
+            return True
+    return False
