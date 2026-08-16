@@ -15,6 +15,7 @@ from typing import Optional
 
 from shared.normalization.mix_types import detect_mix_type
 from shared.queue.events import MixType
+from shared.scoring.identity import identity_match
 from shared.scoring.constants import (
     MIX_PRIORITY_POINTS,
     PENALTY_LIVE,
@@ -93,6 +94,15 @@ def is_rejected_quality(codec: Optional[str], bitrate: Optional[int]) -> bool:
     if codec is not None and codec.lower() == "flac":
         return False
     return bitrate in REJECTED_BITRATES
+
+
+def is_rejected_identity(track_artist: str, candidate_filename: str) -> bool:
+    """True if the candidate filename doesn't plausibly belong to this track.
+
+    Delegates to `identity_match()`. Returning True triggers a pre-score
+    reject with reason="rejected_identity", same pathway as rejected_bitrate.
+    """
+    return not identity_match(track_artist, candidate_filename)
 
 
 # --- uploader trust -----------------------------------------------------------
@@ -194,6 +204,7 @@ __all__ = [
     "clamp_uploader_trust",
     "detect_filename_mix_type",
     "extract_remix_artist",
+    "is_rejected_identity",
     "is_rejected_quality",
     "mix_priority_points",
     "penalty_live",

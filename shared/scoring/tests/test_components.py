@@ -10,6 +10,7 @@ from shared.scoring.components import (
     clamp_uploader_trust,
     detect_filename_mix_type,
     extract_remix_artist,
+    is_rejected_identity,
     is_rejected_quality,
     mix_priority_points,
     penalty_live,
@@ -219,3 +220,34 @@ def test_penalty_wrong_remix_case_and_whitespace_insensitive() -> None:
         track_title="Strobe (Eric Prydz Remix)",
         candidate_filename="Artist - Strobe (eric  prydz  remix).flac",
     ) == 0
+
+
+# ------------------------------------------------------------ is_rejected_identity
+
+@pytest.mark.parametrize(
+    "track_artist, filename, expected",
+    [
+        # Correct artist → not rejected
+        ("Mau P",
+         "Mau P - Gimme That Bounce (Extended Mix).mp3",
+         False),
+        # Wrong artist entirely → rejected
+        ("Blasterjaxx, Prezioso, GRY",
+         "Tony Ocean, Hawka - Coconut Beach (Extended) 120.mp3",
+         True),
+        # Compilation false positive → rejected
+        ("Mitch De Klein",
+         "21. Stranger To Love (Original Version).flac",
+         True),
+        # Multi-artist: lead artist present → not rejected
+        ("ANOTR, Erik Bandt, Leven Kali",
+         "ANOTR - How You Feel (Extended).mp3",
+         False),
+        # Empty artist → never rejected (defensive pass)
+        ("",
+         "some-random-file.mp3",
+         False),
+    ],
+)
+def test_is_rejected_identity(track_artist, filename, expected) -> None:
+    assert is_rejected_identity(track_artist, filename) is expected

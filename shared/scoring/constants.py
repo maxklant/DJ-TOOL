@@ -68,6 +68,16 @@ PENALTY_LIVE: Final[int] = -40
 PENALTY_WRONG_REMIX: Final[int] = -30
 
 
+# --- Identity rejection -------------------------------------------------------
+#
+# `identity_match()` returns False when no artist token from the Spotify
+# metadata appears in the candidate filename. Such candidates are almost
+# certainly false-positive keyword matches from the Soulseek search.
+# Pre-rejecting them keeps the wrong track out of the library regardless of
+# how good their format/bitrate is.
+IDENTITY_REJECT_REASON: Final[str] = "rejected_identity"
+
+
 # --- Confidence-gap thresholds (DOMAIN_RULES.md > Confidence-gap thresholds) --
 #
 # Resolved 2026-05-11 (Balanced preset). Decision logic (see scorer.decide):
@@ -83,6 +93,7 @@ S_REJECT: Final[int] = 30
 
 __all__ = [
     "G_AUTO",
+    "IDENTITY_REJECT_REASON",
     "MIX_PRIORITY_POINTS",
     "PENALTY_LIVE",
     "PENALTY_RADIO",
