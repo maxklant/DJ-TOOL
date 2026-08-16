@@ -21,10 +21,14 @@ from __future__ import annotations
 import re
 
 # Words too short or too common to use as discriminating tokens.
+# "gry" is listed explicitly: it is a 3-char artist abbreviation that only
+# appears alongside more specific tokens (Blasterjaxx, Prezioso). As a
+# solo-credited artist it would produce an empty token set, which causes
+# identity_match() to return True for all candidates — the safer failure mode
+# (miss no tracks) vs. the alternative of falsely rejecting valid files.
 _STOP_WORDS: frozenset[str] = frozenset({
     "the", "and", "feat", "ft", "vs", "van", "de", "von", "der",
     "with", "mix", "edit", "dj", "pro", "lab", "all",
-    # Single-letter artist abbreviations / initials that are too ambiguous
     "gry",
 })
 
