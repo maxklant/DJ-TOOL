@@ -132,6 +132,7 @@ class ScoringWorker(BaseWorker[SearchCompleted]):
             result = rank_candidates(
                 inputs,
                 track_title=track.title,
+                track_artist=track.artist,
                 requested_mix_type=requested_mix_type,
                 trust_lookup=trust_map.get,
                 g_auto=int(g_auto),
