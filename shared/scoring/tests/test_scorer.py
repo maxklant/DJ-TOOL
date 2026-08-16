@@ -26,12 +26,12 @@ from shared.scoring.tests.golden_cases import GOLDEN_CASES
 # ------------------------------------------------------------ golden cases
 
 @pytest.mark.parametrize(
-    "case_id, candidate, track_title, requested_mix_type, trust_score, expected_score, expected_solo_decision",
+    "case_id, candidate, track_title, track_artist, requested_mix_type, trust_score, expected_score, expected_solo_decision",
     GOLDEN_CASES,
     ids=[c[0] for c in GOLDEN_CASES],
 )
 def test_golden_case_score_and_solo_decision(
-    case_id, candidate, track_title, requested_mix_type, trust_score,
+    case_id, candidate, track_title, track_artist, requested_mix_type, trust_score,
     expected_score, expected_solo_decision,
 ):
     """For each golden case: compute the score and the solo-candidate decision,
@@ -39,6 +39,7 @@ def test_golden_case_score_and_solo_decision(
     result = score_candidate(
         candidate,
         track_title=track_title,
+        track_artist=track_artist,
         requested_mix_type=requested_mix_type,
         trust_score=trust_score,
     )

@@ -26,7 +26,8 @@ from uuid import UUID
 from shared.queue.events import Decision, MixType
 from shared.scoring.models import CandidateInput
 
-GoldenCase = tuple[str, CandidateInput, str, MixType, float, int, Decision]
+GoldenCase = tuple[str, CandidateInput, str, str, MixType, float, int, Decision]
+#                  id   candidate   title  artist  mix_type  trust  score  decision
 
 
 def _cid(seed: str) -> UUID:
@@ -47,6 +48,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Strobe (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         # 100 (Extended) + 50 (FLAC) + 0 (trust) + 0 (no penalties) = 150
@@ -63,6 +65,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Strobe (Original Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.ORIGINAL,
         0.0,
         # 80 (Original) + 30 (320) = 110
@@ -79,6 +82,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (Club Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.CLUB,
         0.0,
         # 70 + 50 = 120
@@ -95,6 +99,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Title (Intro Edit)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EDIT,
         0.0,
         # 50 + 30 = 80
@@ -111,6 +116,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (DJ Tool)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.DJ_TOOL,
         0.0,
         # 40 + 50 = 90
@@ -127,6 +133,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 (UNKNOWN) + 50 (FLAC) = 80
@@ -143,6 +150,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Title (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         # 20 (Radio) + 30 (320) + 0 trust + (-50 radio penalty) = 0
@@ -161,6 +169,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "SomeTrack",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 (UNKNOWN) + 50 (FLAC) = 80
@@ -177,6 +186,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "SomeTrack",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 + 30 = 60 — exactly at S_MIN, gap == top_score == 60 ≥ G_auto (25) → auto
@@ -193,6 +203,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=256,
         ),
         "SomeTrack (Original Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.ORIGINAL,
         0.0,
         # 2026-06-07: 256 is now in REJECTED_BITRATES (DJ-grade floor 320).
@@ -210,6 +221,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,  # bumped from 256 so it survives the rejection floor
         ),
         "SomeTrack (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         # 100 (Extended) + 0 (AAC not in quality table) = 100
@@ -228,6 +240,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "SomeTrack (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         100.0,  # well over the cap
         # 100 + 50 + 30 (clamped) = 180
@@ -244,6 +257,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "SomeTrack (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         15.5,
         # 100 + 50 + 15 (int-truncated) = 165
@@ -260,6 +274,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "SomeTrack (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         -50.0,
         # 100 + 50 + 0 = 150
@@ -278,6 +293,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 (UNKNOWN) + 50 (FLAC) + (-40 Live) = 40
@@ -294,6 +310,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (Eric Prydz Remix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 (UNKNOWN — neither matches Extended/etc.) + 50 (FLAC) + (-30 Wrong Remix) = 50
@@ -310,6 +327,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (Eric Prydz Remix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 + 50 + 0 = 80 (no wrong-remix penalty)
@@ -326,6 +344,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         # 100 (Extended marker still wins inside filename? No — filename says
@@ -344,6 +363,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=None,
         ),
         "Title (Eric Prydz Remix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 + 50 + (-40) + (-30) = 10
@@ -362,6 +382,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=192,
         ),
         "Title (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         # pre-score reject → score=0, decision=reject (no_candidates if solo)
@@ -378,6 +399,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=128,
         ),
         "Title (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         0,
@@ -393,6 +415,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=224,
         ),
         "Title (Extended Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EXTENDED,
         0.0,
         0,
@@ -414,6 +437,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Title (Original Mix)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.ORIGINAL,
         0.0,
         # 80 (Original) + 30 (320) = 110 — well above S_MIN; gap=110 ≥ G_auto → auto
@@ -430,6 +454,7 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Title (Intro Edit)",
+        "",                        # track_artist — empty = identity check disabled
         MixType.EDIT,
         0.0,
         # 50 (Edit) + 30 (320) = 80 — above S_MIN, eligible for auto.
@@ -446,10 +471,45 @@ GOLDEN_CASES: list[GoldenCase] = [
             bitrate=320,
         ),
         "Title",
+        "",                        # track_artist — empty = identity check disabled
         MixType.UNKNOWN,
         0.0,
         # 30 (UNKNOWN) + 30 (320) = 60 — exactly at S_MIN, just eligible.
         60,
+        "auto",
+    ),
+
+    # ----------------------------------------------------------- identity reject
+    (
+        "identity_reject_wrong_artist",
+        CandidateInput(
+            candidate_id=_cid("id_reject_artist"),
+            uploader="x",
+            filename="Tony Ocean, Hawka - Coconut Beach (Extended Mix).mp3",
+            codec="mp3",
+            bitrate=320,
+        ),
+        "Coconut",
+        "Blasterjaxx, Prezioso, GRY",   # track_artist triggers the check
+        MixType.UNKNOWN,
+        0.0,
+        0,          # pre-score identity reject → score=0
+        "reject",
+    ),
+    (
+        "identity_pass_correct_artist",
+        CandidateInput(
+            candidate_id=_cid("id_pass"),
+            uploader="x",
+            filename="Blasterjaxx, Prezioso - Coconut (Extended Mix).mp3",
+            codec="mp3",
+            bitrate=320,
+        ),
+        "Coconut",
+        "Blasterjaxx, Prezioso, GRY",
+        MixType.UNKNOWN,
+        0.0,
+        130,        # 100 (Extended) + 30 (mp3 320) = 130
         "auto",
     ),
 ]

@@ -27,6 +27,7 @@ from shared.queue.events import Decision, MixType
 from shared.scoring.components import (
     clamp_uploader_trust,
     detect_filename_mix_type,
+    is_rejected_identity,
     is_rejected_quality,
     mix_priority_points,
     penalty_live,
@@ -69,6 +70,7 @@ def score_candidate(
     track_title: str,
     requested_mix_type: MixType,
     trust_score: float = 0.0,
+    track_artist: str = "",
 ) -> ScoredCandidate:
     """Score a single candidate. Returns the breakdown + total + the mix-type
     detected from the filename.
@@ -95,6 +97,19 @@ def score_candidate(
             detected_mix_type=detect_filename_mix_type(candidate.filename),
             rejected_pre_score=True,
             reject_reason="rejected_bitrate",
+        )
+
+    if track_artist and is_rejected_identity(track_artist, candidate.filename):
+        return ScoredCandidate(
+            candidate_id=candidate.candidate_id,
+            score=0,
+            breakdown=ComponentBreakdown(
+                mix_priority=0, quality=0, uploader_trust=0,
+                penalty_radio=0, penalty_live=0, penalty_wrong_remix=0,
+            ),
+            detected_mix_type=detect_filename_mix_type(candidate.filename),
+            rejected_pre_score=True,
+            reject_reason="rejected_identity",
         )
 
     detected = detect_filename_mix_type(candidate.filename)
@@ -151,6 +166,7 @@ def rank_candidates(
     *,
     track_title: str,
     requested_mix_type: MixType,
+    track_artist: str = "",
     trust_lookup: Optional[Callable[[str], float]] = None,
     g_auto: int = G_AUTO,
     s_min: int = S_MIN,
@@ -181,6 +197,7 @@ def rank_candidates(
                 track_title=track_title,
                 requested_mix_type=requested_mix_type,
                 trust_score=trust(c.uploader),
+                track_artist=track_artist,
             )
         )
 

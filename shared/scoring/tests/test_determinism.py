@@ -16,22 +16,25 @@ from shared.scoring.tests.golden_cases import GOLDEN_CASES
 def test_score_candidate_is_deterministic_across_reruns():
     """Run every golden case three times; assert all three runs produce
     byte-identical results."""
-    for case_id, candidate, track_title, requested_mix_type, trust_score, _expected, _decision in GOLDEN_CASES:
+    for case_id, candidate, track_title, track_artist, requested_mix_type, trust_score, _expected, _decision in GOLDEN_CASES:
         a = score_candidate(
             candidate,
             track_title=track_title,
+            track_artist=track_artist,
             requested_mix_type=requested_mix_type,
             trust_score=trust_score,
         )
         b = score_candidate(
             candidate,
             track_title=track_title,
+            track_artist=track_artist,
             requested_mix_type=requested_mix_type,
             trust_score=trust_score,
         )
         c = score_candidate(
             candidate,
             track_title=track_title,
+            track_artist=track_artist,
             requested_mix_type=requested_mix_type,
             trust_score=trust_score,
         )
