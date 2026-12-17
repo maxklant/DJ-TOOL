@@ -288,7 +288,7 @@ export function CollectionTable({
   );
 }
 
-function PreviewBar({ track, onClose }: { track: LibraryTrack; onClose: () => void }) {
+export function PreviewBar({ track, onClose }: { track: LibraryTrack; onClose: () => void }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-surface-border bg-surface-panel/95 backdrop-blur">
       <div className="mx-auto flex max-w-screen-2xl items-center gap-4 px-6 py-3">

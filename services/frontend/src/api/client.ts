@@ -11,6 +11,9 @@ import type {
   LibraryGenreCount,
   LibraryList,
   LibraryScanStatus,
+  SetDetail,
+  SetSuggestion,
+  SetSummary,
   PlaylistList,
   PlaylistSummary,
   ReviewActionResult,
@@ -109,6 +112,25 @@ async function jsonDelete<T>(path: string): Promise<T> {
   return (await resp.json()) as T;
 }
 
+async function jsonPatch<T>(path: string, body: unknown): Promise<T> {
+  const resp = await fetch(`${BASE}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    throw new ApiError(resp.status, await readDetail(resp));
+  }
+  return (await resp.json()) as T;
+}
+
+async function deleteNoContent(path: string): Promise<void> {
+  const resp = await fetch(`${BASE}${path}`, { method: "DELETE" });
+  if (!resp.ok) {
+    throw new ApiError(resp.status, await readDetail(resp));
+  }
+}
+
 export interface LibraryQuery extends TrackListExtraFilters {
   q?: string;
   genre?: string;
@@ -139,6 +161,21 @@ export const api = {
   getLibraryStatus: () => jsonGet<LibraryScanStatus>("/library/status"),
   requestLibraryScan: () => jsonPost<{ requested: boolean }>("/library/scan"),
   libraryAudioUrl: (id: string) => `${BASE}/library/${id}/audio`,
+
+  // Set builder (Chain 14)
+  listSets: () => jsonGet<SetSummary[]>("/sets"),
+  createSet: (name: string) => jsonPost<SetDetail>("/sets", { name }),
+  getSet: (id: string) => jsonGet<SetDetail>(`/sets/${id}`),
+  renameSet: (id: string, name: string) => jsonPatch<SetDetail>(`/sets/${id}`, { name }),
+  putSetTracks: (id: string, trackIds: string[]) =>
+    jsonPut<SetDetail, { track_ids: string[] }>(`/sets/${id}/tracks`, { track_ids: trackIds }),
+  deleteSet: (id: string) => deleteNoContent(`/sets/${id}`),
+  getSetSuggestions: (id: string, opts: { genre?: string; tolerancePct?: number } = {}) => {
+    const params = new URLSearchParams({ limit: "20" });
+    if (opts.genre) params.set("genre", opts.genre);
+    if (opts.tolerancePct) params.set("tolerance_pct", String(opts.tolerancePct));
+    return jsonGet<SetSuggestion[]>(`/sets/${id}/suggestions?${params.toString()}`);
+  },
 
   listTracks: (
     bucket: Bucket,
@@ -232,3 +269,7 @@ export const configQueryKey = ["system", "config"] as const;
 export const libraryQueryKey = ["library", "list"] as const;
 export const libraryGenresQueryKey = ["library", "genres"] as const;
 export const libraryStatusQueryKey = ["library", "status"] as const;
+
+export const setsQueryKey = ["sets", "list"] as const;
+export const setQueryKey = (id: string) => ["sets", "detail", id] as const;
+export const setSuggestionsQueryKey = (id: string) => ["sets", "suggestions", id] as const;

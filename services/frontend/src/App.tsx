@@ -3,6 +3,7 @@ import { useGlobalShortcuts, useShortcut } from "@/hooks/useShortcuts";
 import { useDashboardWebSocket } from "@/hooks/useWebSocket";
 import { HelpOverlay } from "@/components/HelpOverlay";
 import { Collection } from "@/pages/Collection";
+import { Sets } from "@/pages/Sets";
 import { Home } from "@/pages/Home";
 import { Library } from "@/pages/Library";
 import { Logs } from "@/pages/Logs";
@@ -29,6 +30,7 @@ export default function App() {
   useShortcut({ key: "h", label: "Go home", handler: () => setView("home") });
   useShortcut({ key: "l", label: "Open library", handler: () => setView("library") });
   useShortcut({ key: "c", label: "Open NAS collection", handler: () => setView("collection") });
+  useShortcut({ key: "b", label: "Open set builder", handler: () => setView("sets") });
   useShortcut({
     key: "r",
     label: "Jump to review queue",
@@ -47,6 +49,7 @@ export default function App() {
       {view === "home" && <Home />}
       {view === "library" && <Library />}
       {view === "collection" && <Collection />}
+      {view === "sets" && <Sets />}
       {view === "playlist" && <Playlist />}
       {view === "review" && <Review />}
       {view === "review-detail" && <ReviewDetail />}

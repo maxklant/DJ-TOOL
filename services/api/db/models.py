@@ -361,6 +361,39 @@ class LibraryTrack(Base):
     )
 
 
+class DjSet(Base):
+    """A DJ set built from NAS library tracks (Chain 14)."""
+
+    __tablename__ = "dj_sets"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = _ts_now()
+    updated_at: Mapped[datetime] = _ts_now()
+
+
+class DjSetTrack(Base):
+    """Ordered membership of a library track in a set. The whole list is
+    rewritten on every change, so `position` is always 0..n-1."""
+
+    __tablename__ = "dj_set_tracks"
+
+    set_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("dj_sets.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    library_track_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("library_tracks.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    __table_args__ = (Index("idx_dj_set_tracks_track", "library_track_id"),)
+
+
 __all__ = [
     "Base",
     "Playlist",
@@ -373,4 +406,6 @@ __all__ = [
     "ReviewQueueEntry",
     "RetryLogEntry",
     "LibraryTrack",
+    "DjSet",
+    "DjSetTrack",
 ]

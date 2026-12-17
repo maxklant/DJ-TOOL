@@ -180,7 +180,8 @@ export type View =
   | "settings"
   | "logs"
   | "stats"
-  | "collection";
+  | "collection"
+  | "sets";
 
 // Ingest — POST /ingest/spotify.
 
@@ -312,4 +313,41 @@ export interface LibraryScanStatus {
   key_from_analysis: number;
   key_todo: number;
   key_failed: number;
+}
+
+// Set builder (Chain 14) — /sets.
+
+export interface SetSummary {
+  id: string;
+  name: string;
+  track_count: number;
+  duration_ms: number;
+  updated_at: string;
+}
+
+export interface SetTransition {
+  key_relation: "same" | "adjacent" | "relative" | "energy" | null;
+  bpm_delta_pct: number | null;
+  halftime: boolean;
+  key_unknown: boolean;
+}
+
+export interface SetTrack {
+  position: number;
+  track: LibraryTrack;
+  transition: SetTransition | null;
+}
+
+export interface SetDetail {
+  id: string;
+  name: string;
+  notes: string | null;
+  duration_ms: number;
+  tracks: SetTrack[];
+}
+
+export interface SetSuggestion {
+  track: LibraryTrack;
+  transition: SetTransition;
+  score: number;
 }

@@ -180,3 +180,38 @@ export function Inbox(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+// Chain 14: set builder.
+export function Plus(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...stroke} {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function ChevronUp(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...stroke} {...props}>
+      <path d="m6 15 6-6 6 6" />
+    </svg>
+  );
+}
+
+export function ChevronDown(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...stroke} {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function ListMusic(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...stroke} {...props}>
+      <path d="M3 6h12M3 12h12M3 18h8" />
+      <circle cx="18" cy="17" r="2.5" />
+      <path d="M20.5 17V6l-3 1" />
+    </svg>
+  );
+}

@@ -8,21 +8,22 @@ Update via the ritual in `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## Chain 13 — Library Key Analysis — 2026-12-17
+## Chain 14 — Set Builder — 2026-12-17
 Completed:
-- Key estimation promoted to `shared/audio_io/key.py` (same Krumhansl-Schmuckler + Camelot table, optional excerpt). `services/metadata-worker/app/key.py` now re-exports it with its own sample-rate default; metadata-worker tests unchanged (52 green).
-- Migration 0006: `library_tracks.key_source`, `key_analyzed_at`, `key_error` + partial index for the to-do list. Scanner upsert: a key tag wins; without one a measured key is kept (`COALESCE`).
-- `services/library-analyzer/` (new service, cold lane): GearLever `cold` slot per track, max 2 parallel, 120 s excerpt from 25 % in, failures recorded once. Progress hash `library:keys:status`. 5 tests.
-- `/library/status`: `key_from_tag`, `key_from_analysis`, `key_todo`, `key_failed`; `/library` items: `key_source`, BPM rounded to 0.1. Collection page shows key progress and marks measured keys with `~`. `library-analyzer` in `_KNOWN_WORKERS`.
-- `docker-compose.yml`: `library-analyzer` service (`cpus: 1.5`, read-only `/nas`).
-API changes: `/library/status` key counts; `key_source` on library items.
-Schema changes: migration 0006 (DATABASE_SCHEMA rev 5). ARCHITECTURE rev 3, WORKER_CONTRACTS rev 5.
+- MASTER_SPEC rev 2 (approved by Max): "V2 scope" section; rule-based set building allowed, ML recommendation / automatic set generation / transition AI stay excluded.
+- `shared/library/harmonic.py`: Camelot neighbours (same 1.0, ±1 0.9, relative 0.8, +2 0.6), unknown key 0.5, tempo delta with half/double-time folding, tolerance (default ±6 %), +0.1 same genre folder. 14 tests.
+- Migration 0007 `dj_sets` + `dj_set_tracks` (DATABASE_SCHEMA rev 6).
+- api `routes/sets.py`: `GET/POST /sets`, `GET/PATCH/DELETE /sets/{id}`, `PUT /sets/{id}/tracks`, `GET /sets/{id}/suggestions?genre=&tolerance_pct=&limit=`. 3 route tests against Postgres.
+- Frontend `pages/Sets.tsx` (sidebar "Sets", shortcut `b`): set list + create, ordered track list with a transition line between tracks (key relation + BPM %), move up/down/remove, suggestions panel (genre, ±3/6/8/10 %), add-from-collection search, shared preview bar (exported from Collection). New icons Plus, ChevronUp, ChevronDown, ListMusic. 3 vitest tests.
+API changes: `/sets` routes.
+Schema changes: migration 0007.
 Known issues:
-- Krumhansl-Schmuckler on chroma is roughly right for most dance music but not perfect; measured keys are marked `~` in the UI. A key tag in the file always wins.
-Next tasks: Chain 14 (set builder) — first the approved MASTER_SPEC revision.
+- Suggestions only look at the last track (or `after=`); energy/mood is not modelled (deliberately, see MASTER_SPEC V2).
+Next tasks: Chain 15 (Rekordbox XML export of sets).
 
 ## Milestone history
 
+- Chain 14 (2026-12-17): set builder: dj_sets, rule-based suggestions (harmonic.py), Sets page; MASTER_SPEC rev 2. Archived: docs/history/2026-12-17-chain-13.md
 - Chain 13 (2026-12-17): library-analyzer + shared key estimation; measured Camelot keys for NAS tracks without a key tag. Archived: docs/history/2026-12-17-chain-12.md
 - Chain 12 (2026-12-17): NAS library: library_tracks + library-scanner + /library routes + Collection page. Archived: docs/history/2026-05-14-v1-integration.md
 - Chain 11 (2026-05-13): Tinder Review UI. `services/api/app/services/` (new package): `spectrogram.py` (librosa+matplotlib pure renderer) and `review_actions.py` (approve/reject/archive with deterministic uuid5 event_id, internal commit-then-publish, cross-decision conflict guard, archive→next-best re-queue, exhaustion→FAILED_REVIEW). `services/api/app/routes/`: `spectrogram.py` (GET /tracks/{id}/spectrogram cached PNG), `review.py` (list/detail/3 actions), plus `GET /tracks/{id}/audio` appended to `tracks.py`. `services/frontend/src/review/`: SwipeCard (Framer Motion drag + initials placeholder), WaveformPlayer (Wavesurfer.js v7 + autoplay), SpectrogramPanel (lazy toggle), ReviewDeck (TanStack mutations + 5 shortcuts), ReviewPage. `App.tsx` routes between Dashboard/ReviewPage via `ui.view` with `r`/`Escape` shortcuts. 33 new tests green (28 api + 13 frontend). No frozen-file changes. No event schema changes (approve reuses `candidate.scored(decision="auto")`). Archived: docs/history/2026-05-12-chain-10.md
