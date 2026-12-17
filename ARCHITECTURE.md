@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 4
+revision: 5
 budget_tokens: 10000
 ---
+
+<!-- rev 5 (2026-12-17): Chain 15 added Rekordbox XML export of sets (api, `REKORDBOX_LIBRARY_ROOT`). -->
 
 <!-- rev 4 (2026-12-17): Chain 14 added DJ sets (`/sets`, rule-based suggestions in shared/library/harmonic.py); api only, no worker. -->
 
@@ -75,6 +77,8 @@ The NAS library (`NAS_LIBRARY_HOST`, mounted read-only at `/nas` in `api` and `l
 
 DJ sets (Chain 14) are ordered lists of NAS library tracks in `dj_sets` / `dj_set_tracks`. The api serves them at `/sets` and computes next-track suggestions on request with the fixed rules in `shared/library/harmonic.py` (Camelot neighbours, tempo tolerance, genre folder). No worker and no event is involved; the same input always gives the same suggestions.
 
+Sets leave the tool as Rekordbox XML (Chain 15): `GET /sets/{id}/rekordbox.xml` and `GET /sets/export/rekordbox.xml` build a `DJ_PLAYLISTS` document on request (`shared/library/rekordbox_xml.py`). Track locations point at the NAS library as the laptop sees it (`REKORDBOX_LIBRARY_ROOT`, default `M:/bibliotheek`, the mapped `muziek` share), so Rekordbox plays the files straight from the NAS. The tool never writes Rekordbox's own database. Files missing from the NAS are left out of the export.
+
 `validation-worker` is split by stage but shares code. The two stages are deployed as separate processes consuming different events (see `WORKER_CONTRACTS.md`).
 
 ## Pipeline lanes
@@ -138,6 +142,7 @@ A shared config module (Chain 1) reads from env vars. Notable keys:
 - `SLSKD_HOST`, `SLSKD_API_KEY`
 - `MUSIC_LIBRARY_PATH` (host-side, bind-mounted into containers)
 - `ARCHIVE_PATH`, `EXPORT_PATH`
+- `NAS_LIBRARY_HOST`, `REKORDBOX_LIBRARY_ROOT` (Chains 12 and 15)
 - `LOG_LEVEL`
 
 `.env.example` is committed; `.env` is gitignored.
