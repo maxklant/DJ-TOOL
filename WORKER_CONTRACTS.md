@@ -1,9 +1,11 @@
 ---
 status: frozen
-frozen_at: 2026-06-07
-revision: 3
+frozen_at: 2026-12-17
+revision: 4
 budget_tokens: 6000
 ---
+
+<!-- rev 4 (2026-12-17): Chain 12 added library-scanner (periodic, not a BaseWorker subclass). -->
 
 # WORKER_CONTRACTS
 
@@ -178,3 +180,20 @@ Responsibilities:
 - Embed final metadata (artist, title, album, BPM, key) into file tags.
 - Move/copy file into the export path.
 - (Future: write Rekordbox XML.)
+
+## library-scanner (periodic, Chain 12)
+
+| | |
+|---|---|
+| Input | timer (`LIBRARY_SCAN_INTERVAL_S`, default 900 s) or Redis key `library:scan:requested` (set by `POST /library/scan`) |
+| Output | none (no events); status in Redis hash `library:scan:status` |
+| DB writes | upserts `library_tracks` keyed on `rel_path`; sets `missing_since` for files that disappeared |
+
+Responsibilities:
+
+- Walk `NAS_LIBRARY_PATH` (mounted read-only); skip hidden and `_`-prefixed folders.
+- Read tags only for new or changed files (size or mtime differs); normalise key tags to Camelot.
+- Never modify, move or delete files in the library.
+- If the folder is missing, or empty while rows exist, flag nothing (unmounted NAS) and retry after 60 s.
+- Refresh `worker:heartbeat:library-scanner` (TTL 90 s) while idle and between batches, like BaseWorker.
+- Not gear-controlled: it reads tags only, no audio analysis, so its load is small.

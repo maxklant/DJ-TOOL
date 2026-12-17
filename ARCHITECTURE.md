@@ -1,9 +1,11 @@
 ---
 status: frozen
-frozen_at: 2026-05-09
-revision: 1
+frozen_at: 2026-12-17
+revision: 2
 budget_tokens: 10000
 ---
+
+<!-- rev 2 (2026-12-17): Chain 12 added library-scanner and the read-only NAS library mount. -->
 
 # ARCHITECTURE — Service Topology, Lanes, Queues, State
 
@@ -61,7 +63,10 @@ All workers consume from and emit to Redis. State changes are persisted to Postg
 | `metadata-worker` | BPM, Camelot, waveform | cold |
 | `fingerprint-worker` | Chromaprint, dedup decisions | cold |
 | `export-worker` | Rekordbox export, metadata embedding | cold |
+| `library-scanner` | Indexes the read-only NAS library into `library_tracks` (Chain 12) | periodic |
 | `frontend-service` | React dev/prod build | n/a |
+
+The NAS library (`NAS_LIBRARY_HOST`, mounted read-only at `/nas` in `api` and `library-scanner`) is a second, independent library: the homelab sorter files tracks there, the DJ tool only reads it. The api serves it at `/library` (Chain 12).
 
 `validation-worker` is split by stage but shares code. The two stages are deployed as separate processes consuming different events (see `WORKER_CONTRACTS.md`).
 

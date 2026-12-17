@@ -1,9 +1,11 @@
 ---
 status: frozen
-frozen_at: 2026-06-07
-revision: 3
+frozen_at: 2026-12-17
+revision: 4
 budget_tokens: 6000
 ---
+
+<!-- rev 4 (2026-12-17): Chain 12 added library_tracks (read-only index of the NAS library, filled by library-scanner). See migration 0005. -->
 
 <!-- rev 3 (2026-06-07): added tracks.bpm REAL + tracks.camelot_key TEXT for
      ingest-time Spotify audio-features enrichment and metadata-worker
@@ -201,6 +203,38 @@ CREATE TABLE retry_log (
   next_attempt_at TIMESTAMPTZ
 );
 CREATE INDEX idx_retry_log_track ON retry_log(track_id);
+```
+
+## library_tracks (Chain 12, NAS library)
+
+One row per audio file in the read-only NAS library (`NAS_LIBRARY_PATH`). Filled
+from the file's own tags by `library-scanner`; never written back to the file.
+Rows are not deleted when a file disappears: `missing_since` is set instead, so
+an unmounted NAS cannot wipe the table.
+
+```sql
+CREATE TABLE library_tracks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  rel_path TEXT NOT NULL UNIQUE,          -- POSIX path relative to NAS_LIBRARY_PATH
+  size_bytes BIGINT NOT NULL,
+  mtime_ns BIGINT NOT NULL,               -- change detection together with size
+  artist TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',         -- file name when the tag is empty
+  genre TEXT,                             -- genre tag
+  folder_genre TEXT,                      -- top-level folder (the sorter's genre)
+  bpm REAL,
+  camelot_key TEXT,                       -- normalised to Camelot (8A, 11B, ...)
+  duration_ms INT,
+  codec TEXT NOT NULL,                    -- flac | mp3 | wav | aiff | m4a
+  bitrate_kbps INT,
+  sample_rate INT,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  missing_since TIMESTAMPTZ
+);
+CREATE INDEX idx_library_tracks_bpm ON library_tracks(bpm);
+CREATE INDEX idx_library_tracks_key ON library_tracks(camelot_key);
+CREATE INDEX idx_library_tracks_folder_genre ON library_tracks(folder_genre);
 ```
 
 ## Migrations
