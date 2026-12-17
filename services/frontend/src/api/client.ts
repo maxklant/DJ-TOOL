@@ -163,6 +163,8 @@ export const api = {
   libraryAudioUrl: (id: string) => `${BASE}/library/${id}/audio`,
 
   // Set builder (Chain 14)
+  setRekordboxUrl: (id: string) => `${BASE}/sets/${id}/rekordbox.xml`,
+  allSetsRekordboxUrl: () => `${BASE}/sets/export/rekordbox.xml`,
   listSets: () => jsonGet<SetSummary[]>("/sets"),
   createSet: (name: string) => jsonPost<SetDetail>("/sets", { name }),
   getSet: (id: string) => jsonGet<SetDetail>(`/sets/${id}`),

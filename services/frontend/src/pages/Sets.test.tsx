@@ -87,4 +87,11 @@ describe("Sets page", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Move up" })[1]);
     await waitFor(() => expect(api.putSetTracks).toHaveBeenCalledWith("s1", ["b", "a"]));
   });
+
+  it("links the Rekordbox XML export for the set and for all sets", async () => {
+    render(wrap(<Sets />));
+    await screen.findByText("Start");
+    expect(screen.getByRole("link", { name: /^Rekordbox XML$/ })).toHaveAttribute("href", "/api/sets/s1/rekordbox.xml");
+    expect(screen.getByRole("link", { name: /All sets/ })).toHaveAttribute("href", "/api/sets/export/rekordbox.xml");
+  });
 });

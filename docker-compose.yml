@@ -100,6 +100,8 @@ services:
       - ${NAS_LIBRARY_HOST:-./data/nas-library}:/nas:ro
     environment:
       NAS_LIBRARY_PATH: /nas
+      # Chain 15: where Rekordbox finds the NAS library (the mapped share).
+      REKORDBOX_LIBRARY_ROOT: ${REKORDBOX_LIBRARY_ROOT:-M:/bibliotheek}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 10s

@@ -14,6 +14,8 @@ Camelot key and a tempo within ±6 % (half/double time allowed).
 """
 from __future__ import annotations
 
+import os
+import re
 from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
@@ -33,6 +35,7 @@ from shared.library.harmonic import (
     score,
     transition,
 )
+from shared.library.rekordbox_xml import DEFAULT_ROOT, XmlTrack, build_xml
 
 router = APIRouter(prefix="/sets", tags=["sets"])
 
@@ -259,6 +262,62 @@ async def suggestions(
         )
         for sc, c, t in ranked[:limit]
     ]
+
+
+# ---------------------------------------------------------------- Chain 15
+# Rekordbox XML export. Rekordbox reads the file through its "rekordbox xml"
+# view; locations point at the NAS share as the laptop sees it.
+
+def _xml_root(root: Optional[str]) -> str:
+    return (root or os.environ.get("REKORDBOX_LIBRARY_ROOT") or DEFAULT_ROOT).strip()
+
+
+def _xml_track(t: LibraryTrack) -> XmlTrack:
+    return XmlTrack(rel_path=t.rel_path, artist=t.artist, title=t.title, genre=t.genre or t.folder_genre,
+                    bpm=t.bpm, camelot_key=t.camelot_key, duration_ms=t.duration_ms,
+                    size_bytes=t.size_bytes, codec=t.codec, bitrate_kbps=t.bitrate_kbps,
+                    sample_rate=t.sample_rate)
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower() or "set"
+
+
+async def _xml_response(session: AsyncSession, sets: list[DjSet], filename: str, root: Optional[str]) -> Response:
+    playlists, skipped = [], 0
+    for s in sets:
+        tracks = await _set_tracks(session, s.id)
+        present = [t for t in tracks if t.missing_since is None]
+        skipped += len(tracks) - len(present)
+        playlists.append((s.name, [_xml_track(t) for t in present]))
+    body = build_xml(playlists, root=_xml_root(root))
+    return Response(
+        content=body,
+        media_type="application/xml",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Skipped-Missing": str(skipped),
+        },
+    )
+
+
+@router.get("/export/rekordbox.xml")
+async def export_all_sets(
+    root: Optional[str] = Query(None, description="Library folder as Rekordbox sees it, e.g. M:/bibliotheek"),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    sets = list((await session.execute(select(DjSet).order_by(DjSet.name, DjSet.created_at))).scalars().all())
+    return await _xml_response(session, sets, "dj-tool-sets.xml", root)
+
+
+@router.get("/{set_id}/rekordbox.xml")
+async def export_set(
+    set_id: UUID,
+    root: Optional[str] = Query(None, description="Library folder as Rekordbox sees it, e.g. M:/bibliotheek"),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    s = await _get_set(session, set_id)
+    return await _xml_response(session, [s], f"{_slug(s.name)}.xml", root)
 
 
 __all__ = ["router"]

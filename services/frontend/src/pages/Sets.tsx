@@ -17,6 +17,7 @@ import { PreviewBar } from "@/pages/Collection";
 import {
   ChevronDown,
   ChevronUp,
+  Download,
   ListMusic,
   PlayCircle,
   Plus,
@@ -98,6 +99,19 @@ export function Sets() {
             {sets && !sets.length && (
               <li className="px-3 text-xs text-neutral-500">No sets yet — create one above.</li>
             )}
+            {sets && sets.length > 0 && (
+              <li className="pt-2">
+                <a
+                  href={api.allSetsRekordboxUrl()}
+                  download
+                  className="flex items-center gap-2 rounded px-3 py-2 text-xs text-neutral-400 hover:bg-surface-hover hover:text-neutral-100"
+                >
+                  <Download className="h-4 w-4" />
+                  All sets → Rekordbox XML
+                </a>
+                <RekordboxHelp />
+              </li>
+            )}
           </ul>
         </aside>
 
@@ -167,15 +181,25 @@ function SetEditor({
             {set.tracks.length} tracks · {formatDuration(set.duration_ms)}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm(`Delete set "${set.name}"?`)) remove.mutate();
-          }}
-          className="rounded px-2 py-1 text-xs text-neutral-500 hover:bg-surface-hover hover:text-signal-warn"
-        >
-          Delete set
-        </button>
+        <div className="flex items-center gap-1">
+          <a
+            href={api.setRekordboxUrl(set.id)}
+            download
+            className="flex items-center gap-1 rounded px-2 py-1 text-xs text-neutral-400 hover:bg-surface-hover hover:text-neutral-100"
+          >
+            <Download className="h-4 w-4" />
+            Rekordbox XML
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Delete set "${set.name}"?`)) remove.mutate();
+            }}
+            className="rounded px-2 py-1 text-xs text-neutral-500 hover:bg-surface-hover hover:text-signal-warn"
+          >
+            Delete set
+          </button>
+        </div>
       </header>
 
       <div className="panel overflow-hidden rounded-md">
@@ -390,4 +414,22 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(id);
   }, [value, ms]);
   return v;
+}
+
+
+// Chain 15: how to load the exported file in Rekordbox. Paths in the file
+// point at the NAS share on the laptop (default M:/bibliotheek).
+function RekordboxHelp() {
+  return (
+    <details className="px-3 pt-1 text-2xs text-neutral-500">
+      <summary className="cursor-pointer select-none hover:text-neutral-300">How to load in Rekordbox</summary>
+      <ol className="mt-1 list-decimal space-y-1 pl-4">
+        <li>Save the file somewhere fixed and overwrite it on every export.</li>
+        <li>Rekordbox → Preferences → Advanced → Database → rekordbox xml → Imported Library: pick the file.</li>
+        <li>Preferences → View → Layout: tick “rekordbox xml”.</li>
+        <li>In the tree: rekordbox xml → DJ-tool sets → right-click a set → Import Playlist.</li>
+      </ol>
+      <p className="mt-1">Tracks point at M:/bibliotheek, so the NAS drive must be mapped as M:.</p>
+    </details>
+  );
 }

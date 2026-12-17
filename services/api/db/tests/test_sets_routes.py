@@ -97,3 +97,36 @@ async def test_patch_delete_and_errors(ctx):
     assert (await c.post("/sets", json={"name": ""})).status_code == 422
     assert (await c.delete(f"/sets/{sid}")).status_code == 204
     assert (await c.get(f"/sets/{sid}")).status_code == 404
+
+
+async def test_rekordbox_export(ctx, session):
+    import xml.etree.ElementTree as ET
+    c, ids = ctx
+    sid = (await c.post("/sets", json={"name": "Zaterdag Nacht"})).json()["id"]
+    await c.put(f"/sets/{sid}/tracks", json={"track_ids": [str(ids["Start"]), str(ids["Adj"]), str(ids["NoKey"])]})
+    other = (await c.post("/sets", json={"name": "Afterparty"})).json()["id"]
+    await c.put(f"/sets/{other}/tracks", json={"track_ids": [str(ids["Adj"])]})
+
+    r = await c.get(f"/sets/{sid}/rekordbox.xml")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/xml")
+    assert 'filename="zaterdag-nacht.xml"' in r.headers["content-disposition"]
+    doc = ET.fromstring(r.content)
+    tracks = doc.findall("COLLECTION/TRACK")
+    assert [t.get("Name") for t in tracks] == ["Start", "Adj", "NoKey"]
+    assert tracks[0].get("Location") == "file://localhost/M:/bibliotheek/T/start.flac"
+    assert tracks[0].get("Tonality") == "Am" and tracks[1].get("Tonality") == "Em"
+    assert tracks[2].get("Tonality") is None
+
+    # a file that disappeared from the NAS is left out and counted
+    nokey = await session.get(LibraryTrack, ids["NoKey"])
+    nokey.missing_since = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    await session.flush()
+    r = await c.get("/sets/export/rekordbox.xml", params={"root": "Z:/muziek/bibliotheek"})
+    assert r.headers["x-skipped-missing"] == "1"
+    doc = ET.fromstring(r.content)
+    assert [n.get("Name") for n in doc.findall("PLAYLISTS/NODE/NODE/NODE")] == ["Afterparty", "Zaterdag Nacht"]
+    assert doc.find("COLLECTION").get("Entries") == "2"
+    assert doc.find("COLLECTION/TRACK").get("Location").startswith("file://localhost/Z:/muziek/bibliotheek/")
+
+    assert (await c.get("/sets/00000000-0000-0000-0000-000000000000/rekordbox.xml")).status_code == 404

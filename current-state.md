@@ -8,21 +8,22 @@ Update via the ritual in `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## Chain 14 — Set Builder — 2026-12-17
+## Chain 15 — Rekordbox XML Export — 2026-12-17
 Completed:
-- MASTER_SPEC rev 2 (approved by Max): "V2 scope" section; rule-based set building allowed, ML recommendation / automatic set generation / transition AI stay excluded.
-- `shared/library/harmonic.py`: Camelot neighbours (same 1.0, ±1 0.9, relative 0.8, +2 0.6), unknown key 0.5, tempo delta with half/double-time folding, tolerance (default ±6 %), +0.1 same genre folder. 14 tests.
-- Migration 0007 `dj_sets` + `dj_set_tracks` (DATABASE_SCHEMA rev 6).
-- api `routes/sets.py`: `GET/POST /sets`, `GET/PATCH/DELETE /sets/{id}`, `PUT /sets/{id}/tracks`, `GET /sets/{id}/suggestions?genre=&tolerance_pct=&limit=`. 3 route tests against Postgres.
-- Frontend `pages/Sets.tsx` (sidebar "Sets", shortcut `b`): set list + create, ordered track list with a transition line between tracks (key relation + BPM %), move up/down/remove, suggestions panel (genre, ±3/6/8/10 %), add-from-collection search, shared preview bar (exported from Collection). New icons Plus, ChevronUp, ChevronDown, ListMusic. 3 vitest tests.
-API changes: `/sets` routes.
-Schema changes: migration 0007.
+- `shared/library/rekordbox_xml.py`: `DJ_PLAYLISTS` builder; one collection with every distinct track, one playlist per set under the folder "DJ-tool sets"; Camelot → Rekordbox key names (`8A` → `Am`, `12A` → `Dbm`); `file://localhost/M:/bibliotheek/...` locations, percent-encoded. Deterministic output. 5 tests.
+- api: `GET /sets/{id}/rekordbox.xml` and `GET /sets/export/rekordbox.xml` (download, `?root=` override, env `REKORDBOX_LIBRARY_ROOT` default `M:/bibliotheek`). Files missing from the NAS are left out and counted in `X-Skipped-Missing`. 1 route test.
+- Sets page: "Rekordbox XML" link per set, "All sets → Rekordbox XML" link, short import help. 1 vitest test.
+- docker-compose: `REKORDBOX_LIBRARY_ROOT` for the api. ARCHITECTURE rev 5.
+API changes: two export routes.
+Schema changes: none.
 Known issues:
-- Suggestions only look at the last track (or `after=`); energy/mood is not modelled (deliberately, see MASTER_SPEC V2).
-Next tasks: Chain 15 (Rekordbox XML export of sets).
+- Rekordbox only sees changes after a new export plus re-import of the playlist; the XML is a snapshot.
+- The homelab sorter can still move tracks out of "Onbekend" (`HERSORTEER=1`); exported paths to those files then break until the next export.
+Next tasks: Chain 16 (manual download queue).
 
 ## Milestone history
 
+- Chain 15 (2026-12-17): Rekordbox XML export of sets (one or all), locations on the mapped NAS share. Archived: docs/history/2026-12-17-chain-14.md
 - Chain 14 (2026-12-17): set builder: dj_sets, rule-based suggestions (harmonic.py), Sets page; MASTER_SPEC rev 2. Archived: docs/history/2026-12-17-chain-13.md
 - Chain 13 (2026-12-17): library-analyzer + shared key estimation; measured Camelot keys for NAS tracks without a key tag. Archived: docs/history/2026-12-17-chain-12.md
 - Chain 12 (2026-12-17): NAS library: library_tracks + library-scanner + /library routes + Collection page. Archived: docs/history/2026-05-14-v1-integration.md
