@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 7
+revision: 8
 budget_tokens: 6000
 ---
+
+<!-- rev 8 (2026-12-17): Chain 17 added dj_sets.source/source_key and wanted origin 'rekordbox' (migration 0009). -->
 
 <!-- rev 7 (2026-12-17): Chain 16 added wanted_tracks (migration 0008). -->
 
@@ -261,9 +263,14 @@ CREATE TABLE dj_sets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   notes TEXT,
+  source TEXT NOT NULL DEFAULT 'manual',   -- 'manual' | 'rekordbox' (Chain 17)
+  source_key TEXT,                         -- Rekordbox playlist path, e.g. 'Gigs / Zaterdag'
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT ck_dj_sets_source CHECK (source IN ('manual', 'rekordbox'))
 );
+-- one set per imported playlist; a new import replaces its track list
+CREATE UNIQUE INDEX uq_dj_sets_rekordbox_key ON dj_sets(source_key) WHERE source = 'rekordbox';
 CREATE TABLE dj_set_tracks (
   set_id UUID REFERENCES dj_sets(id) ON DELETE CASCADE,
   position INT,
@@ -287,7 +294,7 @@ CREATE TABLE wanted_tracks (
   match_key TEXT NOT NULL UNIQUE,
   notes TEXT,
   url TEXT,                                  -- link Max pasted (http/https only)
-  origin TEXT NOT NULL DEFAULT 'manual',     -- 'manual' | 'pipeline'
+  origin TEXT NOT NULL DEFAULT 'manual',     -- 'manual' | 'pipeline' | 'rekordbox' (Chain 17)
   track_id UUID REFERENCES tracks(id) ON DELETE SET NULL,
   status TEXT NOT NULL DEFAULT 'wanted',     -- 'wanted' | 'found' | 'dropped'
   library_track_id UUID REFERENCES library_tracks(id) ON DELETE SET NULL,
@@ -295,7 +302,7 @@ CREATE TABLE wanted_tracks (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   found_at TIMESTAMPTZ,
   CONSTRAINT ck_wanted_status CHECK (status IN ('wanted', 'found', 'dropped')),
-  CONSTRAINT ck_wanted_origin CHECK (origin IN ('manual', 'pipeline'))
+  CONSTRAINT ck_wanted_origin CHECK (origin IN ('manual', 'pipeline', 'rekordbox'))
 );
 CREATE INDEX idx_wanted_status ON wanted_tracks(status);
 ```

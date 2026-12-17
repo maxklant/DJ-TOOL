@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 6
+revision: 7
 budget_tokens: 10000
 ---
+
+<!-- rev 7 (2026-12-17): Chain 17 added the Rekordbox playlist import (`POST /sets/import/rekordbox`). -->
 
 <!-- rev 6 (2026-12-17): Chain 16 added the wanted list (`/wanted`, manual download queue); library-scanner ticks entries off. -->
 
@@ -80,6 +82,8 @@ The NAS library (`NAS_LIBRARY_HOST`, mounted read-only at `/nas` in `api` and `l
 DJ sets (Chain 14) are ordered lists of NAS library tracks in `dj_sets` / `dj_set_tracks`. The api serves them at `/sets` and computes next-track suggestions on request with the fixed rules in `shared/library/harmonic.py` (Camelot neighbours, tempo tolerance, genre folder). No worker and no event is involved; the same input always gives the same suggestions.
 
 Sets leave the tool as Rekordbox XML (Chain 15): `GET /sets/{id}/rekordbox.xml` and `GET /sets/export/rekordbox.xml` build a `DJ_PLAYLISTS` document on request (`shared/library/rekordbox_xml.py`). Track locations point at the NAS library as the laptop sees it (`REKORDBOX_LIBRARY_ROOT`, default `M:/bibliotheek`, the mapped `muziek` share), so Rekordbox plays the files straight from the NAS. The tool never writes Rekordbox's own database. Files missing from the NAS are left out of the export.
+
+The other direction (Chain 17): `POST /sets/import/rekordbox` takes the XML Rekordbox writes with "Export Collection in xml format" as the request body (up to 100 MB). Every playlist becomes a set (`source = 'rekordbox'`, keyed on the playlist's folder path); a later import replaces the track list of that set and leaves hand-made sets alone. Tracks are matched to the NAS library by location when it already points under `REKORDBOX_LIBRARY_ROOT`, otherwise by artist and title with the rules in `shared/library/wanted.py`. Tracks not on the NAS are reported and, on request, put on the wanted list. The tool reads only the export file, never Rekordbox's own database.
 
 The wanted list (Chain 16) is a manual download queue in `wanted_tracks`, served at `/wanted`. Max adds tracks himself or imports the playlist tracks the pipeline gave up on (rejected / failed review). The api only builds store search links; Max opens them, gets the file himself and puts it in the NAS `inkomend` folder (the homelab sorter files it into the library). After a scan that changed files, the library-scanner marks entries whose track is now in the library as `found`. The tool never downloads from these sites, never follows links and never automates download gates.
 

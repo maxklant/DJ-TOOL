@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 2
+revision: 3
 budget_tokens: 4800
 ---
+
+<!-- rev 3 (2026-12-17, requested by Max): Chain 17 (Rekordbox playlist import) added to the V2 scope. -->
 
 <!-- rev 2 (2026-12-17, approved by Max): V2 scope added for the NAS library work (Chains 12-16). Rule-based set building moves out of the exclusions; ML recommendation, automatic crate generation and transition AI stay excluded. -->
 
@@ -140,6 +142,7 @@ V1 is running on the homelab server. V2 adds the homelab's NAS music library as 
 - **Manual set builder with rule-based next-track suggestions** (neighbouring Camelot key, tempo within a tolerance, same genre folder). The DJ picks every track; nothing is generated automatically — Chain 14
 - Rekordbox XML export of sets — Chain 15
 - Manual download queue (wanted tracks + store links; the DJ downloads by hand) — Chain 16
+- Rekordbox playlist import: playlists from a Rekordbox XML export become sets of NAS library tracks — Chain 17
 
 Still excluded in V2: ML ranking, learned recommendation systems, automatic crate or set generation, transition AI (beyond the fixed key/tempo rules above), advanced cue-point AI, and automating third-party download gates (follow/like/repost tasks).
 
