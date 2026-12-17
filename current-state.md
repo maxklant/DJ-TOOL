@@ -8,21 +8,24 @@ Update via the ritual in `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## Chain 15 — Rekordbox XML Export — 2026-12-17
+## Chain 16 — Manual Download Queue — 2026-12-17
 Completed:
-- `shared/library/rekordbox_xml.py`: `DJ_PLAYLISTS` builder; one collection with every distinct track, one playlist per set under the folder "DJ-tool sets"; Camelot → Rekordbox key names (`8A` → `Am`, `12A` → `Dbm`); `file://localhost/M:/bibliotheek/...` locations, percent-encoded. Deterministic output. 5 tests.
-- api: `GET /sets/{id}/rekordbox.xml` and `GET /sets/export/rekordbox.xml` (download, `?root=` override, env `REKORDBOX_LIBRARY_ROOT` default `M:/bibliotheek`). Files missing from the NAS are left out and counted in `X-Skipped-Missing`. 1 route test.
-- Sets page: "Rekordbox XML" link per set, "All sets → Rekordbox XML" link, short import help. 1 vitest test.
-- docker-compose: `REKORDBOX_LIBRARY_ROOT` for the api. ARCHITECTURE rev 5.
-API changes: two export routes.
-Schema changes: none.
+- `shared/library/wanted.py`: matching rules (folded primary artist among the library credits, same base title, same version when the wanted title names one; "Original Mix" counts as none) and store search links (Beatport, Traxsource, Bandcamp, SoundCloud, Hypeddit via a site search). 6 tests.
+- Migration 0008 `wanted_tracks` (DATABASE_SCHEMA rev 7); `db/repositories/wanted.py` with `match_library`.
+- api `/wanted`: `GET` (status filter), `POST` (409 on duplicate, links http/https only), `PATCH`, `DELETE`, `POST /wanted/import-failed` (rejected + failed-review playlist tracks, once), `POST /wanted/match`. 3 route tests.
+- library-scanner: `after_scan` hook runs the match after scans with changes, in its own transaction; failures are logged, the scan still succeeds; status gains `wanted_found` (WORKER_CONTRACTS rev 6). 2 tests.
+- Frontend `pages/Wanted.tsx` (sidebar "Wanted", shortcut `w`): add form, filter tabs with counts, search links (new tab, noopener), Got it / Drop / Back to wanted / Delete, import + "Check library now". 4 vitest tests.
+- ARCHITECTURE rev 6. Homelab script `VERPLAATS DOWNLOADS NAAR NAS.cmd` (laptop Downloads → M:\inkomend).
+API changes: `/wanted` routes.
+Schema changes: migration 0008.
 Known issues:
-- Rekordbox only sees changes after a new export plus re-import of the playlist; the XML is a snapshot.
-- The homelab sorter can still move tracks out of "Onbekend" (`HERSORTEER=1`); exported paths to those files then break until the next export.
-Next tasks: Chain 16 (manual download queue).
+- Matching is by name only; a track with a very different title in its tags (e.g. a typo) has to be ticked off by hand ("Got it").
+- Zip downloads are not unpacked; Max unpacks them before moving.
+Next tasks: none planned in the V2 scope; candidates: energy/mood fields for sets (needs a MASTER_SPEC decision).
 
 ## Milestone history
 
+- Chain 16 (2026-12-17): manual download queue (wanted_tracks, search links, ticked off by the library-scanner). Archived: docs/history/2026-12-17-chain-15.md
 - Chain 15 (2026-12-17): Rekordbox XML export of sets (one or all), locations on the mapped NAS share. Archived: docs/history/2026-12-17-chain-14.md
 - Chain 14 (2026-12-17): set builder: dj_sets, rule-based suggestions (harmonic.py), Sets page; MASTER_SPEC rev 2. Archived: docs/history/2026-12-17-chain-13.md
 - Chain 13 (2026-12-17): library-analyzer + shared key estimation; measured Camelot keys for NAS tracks without a key tag. Archived: docs/history/2026-12-17-chain-12.md

@@ -27,6 +27,9 @@ import type {
   TrackDetail,
   TrackList,
   TrackSummary,
+  WantedInput,
+  WantedItem,
+  WantedStatus,
 } from "@/api/types";
 
 // FastAPI emits {"detail": "..."} on HTTPException; surface it so the UI can
@@ -179,6 +182,15 @@ export const api = {
     return jsonGet<SetSuggestion[]>(`/sets/${id}/suggestions?${params.toString()}`);
   },
 
+  // Wanted list (Chain 16)
+  listWanted: () => jsonGet<WantedItem[]>("/wanted"),
+  addWanted: (body: WantedInput) => jsonPost<WantedItem>("/wanted", body),
+  patchWanted: (id: string, body: Partial<WantedInput> & { status?: WantedStatus }) =>
+    jsonPatch<WantedItem>(`/wanted/${id}`, body),
+  deleteWanted: (id: string) => deleteNoContent(`/wanted/${id}`),
+  importFailedWanted: () => jsonPost<{ added: number; found: number }>("/wanted/import-failed"),
+  matchWanted: () => jsonPost<{ found: number }>("/wanted/match"),
+
   listTracks: (
     bucket: Bucket,
     limit = 50,
@@ -275,3 +287,5 @@ export const libraryStatusQueryKey = ["library", "status"] as const;
 export const setsQueryKey = ["sets", "list"] as const;
 export const setQueryKey = (id: string) => ["sets", "detail", id] as const;
 export const setSuggestionsQueryKey = (id: string) => ["sets", "suggestions", id] as const;
+
+export const wantedQueryKey = ["wanted", "list"] as const;

@@ -22,6 +22,7 @@ from app.routes import (
     spectrogram_router,
     system_router,
     tracks_router,
+    wanted_router,
 )
 from app.ws import WebSocketHub, register_ws_routes
 from db.migrations import upgrade_to_head
@@ -91,6 +92,7 @@ app.include_router(review_router)
 app.include_router(ingest_router)
 app.include_router(library_router)
 app.include_router(sets_router)
+app.include_router(wanted_router)
 register_ws_routes(app)
 
 

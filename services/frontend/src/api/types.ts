@@ -181,7 +181,8 @@ export type View =
   | "logs"
   | "stats"
   | "collection"
-  | "sets";
+  | "sets"
+  | "wanted";
 
 // Ingest — POST /ingest/spotify.
 
@@ -350,4 +351,34 @@ export interface SetSuggestion {
   track: LibraryTrack;
   transition: SetTransition;
   score: number;
+}
+
+// Wanted list — manual download queue (Chain 16).
+
+export type WantedStatus = "wanted" | "found" | "dropped";
+
+export interface SearchLink {
+  label: string;
+  url: string;
+}
+
+export interface WantedItem {
+  id: string;
+  artist: string;
+  title: string;
+  notes: string | null;
+  url: string | null;
+  origin: "manual" | "pipeline";
+  status: WantedStatus;
+  created_at: string;
+  found_at: string | null;
+  links: SearchLink[];
+  library_track: LibraryTrack | null;
+}
+
+export interface WantedInput {
+  artist: string;
+  title: string;
+  notes?: string | null;
+  url?: string | null;
 }

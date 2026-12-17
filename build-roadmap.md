@@ -21,7 +21,7 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 | 13 | Library Key Analysis | done | library-analyzer (cold lane), key estimation promoted to shared/audio_io/key.py |
 | 14 | Set Builder | done | dj_sets, rule-based next-track suggestions (Camelot/BPM/genre), Sets page; MASTER_SPEC rev 2 (V2 scope) |
 | 15 | Rekordbox XML Export | done | Sets as Rekordbox XML (`/sets/{id}/rekordbox.xml`, all sets), locations on M:/bibliotheek, Tonality from Camelot |
-| 16 | Manual Download Queue | pending | Wanted-tracks list with store/Hypeddit search links; Downloads folder → NAS inkomend |
+| 16 | Manual Download Queue | done | `wanted_tracks`, store search links, import of failed pipeline tracks, ticked off by the library-scanner; Downloads → M:\inkomend script |
 
 ## Sequencing rationale
 

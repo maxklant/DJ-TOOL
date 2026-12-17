@@ -9,6 +9,7 @@ import { BUCKETS, BUCKET_LABELS, type Bucket, type PlaylistSummary } from "@/api
 import {
   Activity,
   Disc,
+  Download,
   Flame,
   Home,
   Inbox,
@@ -36,6 +37,7 @@ const PRIMARY: PrimaryItem[] = [
   { view: "library", label: "Library", Icon: Library, shortcut: "l" },
   { view: "collection", label: "Collection", Icon: Disc, shortcut: "c" },
   { view: "sets", label: "Sets", Icon: ListMusic, shortcut: "b" },
+  { view: "wanted", label: "Wanted", Icon: Download, shortcut: "w" },
   { view: "review", label: "Review", Icon: Flame, shortcut: "r" },
   { view: "stats", label: "Stats", Icon: Activity },
   { view: "logs", label: "Logs", Icon: Terminal, shortcut: "g" },

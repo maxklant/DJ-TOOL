@@ -13,6 +13,7 @@ const BREADCRUMB: Record<View, string> = {
   library: "Library",
   collection: "Collection",
   sets: "Sets",
+  wanted: "Wanted",
   playlist: "Playlist",
   review: "Review queue",
   "review-detail": "Review · Inspector",

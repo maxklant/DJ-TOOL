@@ -9,6 +9,7 @@ from pathlib import Path
 from redis.asyncio import Redis
 
 from app.scanner import LibraryScanner
+from db.repositories.wanted import WantedRepository
 from db.session import get_sessionmaker
 from shared.config import get_settings
 
@@ -26,6 +27,8 @@ async def main() -> None:
         sessionmaker=get_sessionmaker(),
         redis=redis,
         interval_s=settings.library_scan_interval_s,
+        # Chain 16: new files can fulfil entries on the wanted list.
+        after_scan=lambda session, now: WantedRepository(session).match_library(now),
     )
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

@@ -120,3 +120,33 @@ async def test_scan_request_key_wakes_the_loop(tmp_path: Path, redis):
     await redis.set(SCAN_REQUEST_KEY, "1")
     await asyncio.wait_for(s._wait_for_next(), timeout=2)
     assert await redis.get(SCAN_REQUEST_KEY) is None
+
+
+async def test_after_scan_hook_runs_only_when_something_changed(tmp_path: Path, redis):
+    root = tmp_path / "bib"
+    _tone(root / "House" / "a.flac")
+    calls = []
+
+    async def hook(session, now):
+        calls.append(now)
+        return 3
+
+    s = _scanner(root, redis)
+    s.after_scan = hook
+    r1 = await s.scan_once()
+    assert r1["wanted_found"] == 3 and len(calls) == 1
+    r2 = await s.scan_once()  # nothing changed
+    assert r2["wanted_found"] == 0 and len(calls) == 1
+
+
+async def test_failing_after_scan_hook_does_not_fail_the_scan(tmp_path: Path, redis):
+    root = tmp_path / "bib"
+    _tone(root / "House" / "a.flac")
+
+    async def broken(session, now):
+        raise RuntimeError("db gone")
+
+    s = _scanner(root, redis)
+    s.after_scan = broken
+    r = await s.scan_once()
+    assert r["state"] == "klaar" and r["wanted_found"] == 0

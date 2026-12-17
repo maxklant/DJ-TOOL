@@ -394,6 +394,37 @@ class DjSetTrack(Base):
     __table_args__ = (Index("idx_dj_set_tracks_track", "library_track_id"),)
 
 
+class WantedTrack(Base):
+    """A track Max wants but has to get himself (Chain 16). Marked `found`
+    when a matching file shows up in the NAS library."""
+
+    __tablename__ = "wanted_tracks"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    artist: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    match_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    url: Mapped[Optional[str]] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'manual'"))
+    track_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tracks.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'wanted'"))
+    library_track_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("library_tracks.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _ts_now()
+    updated_at: Mapped[datetime] = _ts_now()
+    found_at: Mapped[Optional[datetime]] = _ts_nullable()
+
+    __table_args__ = (
+        CheckConstraint("status IN ('wanted', 'found', 'dropped')", name="ck_wanted_status"),
+        CheckConstraint("origin IN ('manual', 'pipeline')", name="ck_wanted_origin"),
+        Index("idx_wanted_status", "status"),
+    )
+
+
 __all__ = [
     "Base",
     "Playlist",
@@ -408,4 +439,5 @@ __all__ = [
     "LibraryTrack",
     "DjSet",
     "DjSetTrack",
+    "WantedTrack",
 ]

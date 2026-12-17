@@ -15,7 +15,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Awaitable, Callable, Optional
 
 from db.repositories.library import LibraryRepository
 from shared.library.nas_scan import plan_sync, read_entry, walk_library
@@ -45,6 +45,7 @@ class LibraryScanner:
         interval_s: int = 900,
         repo_factory: Callable = LibraryRepository,
         clock: Callable[[], datetime] = _now,
+        after_scan: Optional[Callable[[object, datetime], Awaitable[int]]] = None,
     ) -> None:
         self.root = root
         self.sessionmaker = sessionmaker
@@ -52,6 +53,9 @@ class LibraryScanner:
         self.interval_s = max(60, int(interval_s))
         self.repo_factory = repo_factory
         self.clock = clock
+        # Chain 16: called with (session, now) after a scan that changed
+        # something; returns how many wanted tracks it marked found.
+        self.after_scan = after_scan
         self._stop = asyncio.Event()
 
     async def heartbeat(self) -> None:
@@ -113,12 +117,22 @@ class LibraryScanner:
                 async with session.begin():
                     missing = await self.repo_factory(session).mark_missing(plan.to_mark_missing, now)
 
+        wanted_found = 0
+        if self.after_scan is not None and (done or missing) and not self._stop.is_set():
+            try:
+                async with self.sessionmaker() as session:
+                    async with session.begin():
+                        wanted_found = await self.after_scan(session, now)
+            except Exception:  # the scan itself succeeded; a failing hook must not hide that
+                logger.exception("after_scan_failed")
+
         result = {
             "state": "klaar",
             "files": len(files),
             "changed": done,
             "missing": missing,
             "unchanged": plan.unchanged,
+            "wanted_found": wanted_found,
         }
         await self._status(finished_at=self.clock().isoformat(), message="", **result)
         logger.info("library_scan_done", extra=result)
