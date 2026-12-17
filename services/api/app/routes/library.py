@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_redis
 from db.models import LibraryTrack
+from db.repositories.library import LibraryRepository
 from db.session import get_session
 from shared.config import get_settings
 
@@ -45,6 +46,7 @@ class LibraryTrackOut(BaseModel):
     folder_genre: Optional[str] = None
     bpm: Optional[float] = None
     camelot_key: Optional[str] = None
+    key_source: Optional[str] = None
     duration_ms: Optional[int] = None
     codec: str
     bitrate_kbps: Optional[int] = None
@@ -71,6 +73,11 @@ class ScanStatus(BaseModel):
     missing: Optional[int] = None
     message: Optional[str] = None
     total_tracks: int = 0
+    # Chain 13: key analysis progress
+    key_from_tag: int = 0
+    key_from_analysis: int = 0
+    key_todo: int = 0
+    key_failed: int = 0
 
 
 _SORT_COLUMNS = {
@@ -92,8 +99,9 @@ def _to_out(row: LibraryTrack) -> LibraryTrackOut:
         title=row.title,
         genre=row.genre,
         folder_genre=row.folder_genre,
-        bpm=row.bpm,
+        bpm=round(row.bpm, 1) if row.bpm is not None else None,
         camelot_key=row.camelot_key,
+        key_source=row.key_source,
         duration_ms=row.duration_ms,
         codec=row.codec,
         bitrate_kbps=row.bitrate_kbps,
@@ -212,11 +220,7 @@ async def scan_status(
         raw = await redis.hgetall(STATUS_KEY) or {}
     except Exception:
         raw = {}
-    total = (
-        await session.execute(
-            select(func.count()).select_from(LibraryTrack).where(LibraryTrack.missing_since.is_(None))
-        )
-    ).scalar_one()
+    counts = await LibraryRepository(session).key_counts()
 
     def _int(v):
         try:
@@ -232,7 +236,11 @@ async def scan_status(
         changed=_int(raw.get("changed")),
         missing=_int(raw.get("missing")),
         message=raw.get("message") or None,
-        total_tracks=int(total or 0),
+        total_tracks=int(counts["present"]),
+        key_from_tag=int(counts["key_from_tag"]),
+        key_from_analysis=int(counts["key_from_analysis"]),
+        key_todo=int(counts["key_todo"]),
+        key_failed=int(counts["key_failed"]),
     )
 
 

@@ -280,6 +280,8 @@ export interface LibraryTrack {
   folder_genre: string | null;
   bpm: number | null;
   camelot_key: string | null;
+  /** "tag" = from the file, "analysis" = measured by library-analyzer (Chain 13). */
+  key_source: "tag" | "analysis" | null;
   duration_ms: number | null;
   codec: string;
   bitrate_kbps: number | null;
@@ -306,4 +308,8 @@ export interface LibraryScanStatus {
   missing: number | null;
   message: string | null;
   total_tracks: number;
+  key_from_tag: number;
+  key_from_analysis: number;
+  key_todo: number;
+  key_failed: number;
 }

@@ -182,9 +182,11 @@ function ScanStatusLine({
   else if (status?.state === "fout") text = `Scan failed: ${status.message ?? "unknown"}`;
   else if (status?.finished_at)
     text = `Last scan ${new Date(status.finished_at).toLocaleString()}`;
+  const keys = status ? keyProgress(status) : null;
   return (
     <div className="flex items-center gap-3 text-2xs text-neutral-500">
       <span className={status?.state === "fout" ? "text-signal-warn" : undefined}>{text}</span>
+      {keys && <span title="Camelot keys: from file tags / measured / still to measure">{keys}</span>}
       <button
         type="button"
         onClick={onScan}
@@ -261,7 +263,17 @@ export function CollectionTable({
                 </button>
               </td>
               <td className="px-3 py-2">
-                <KeyBpmBadge bpm={t.bpm} camelotKey={t.camelot_key} />
+                <span className="inline-flex items-center gap-1">
+                  <KeyBpmBadge bpm={t.bpm} camelotKey={t.camelot_key} />
+                  {t.key_source === "analysis" && (
+                    <span
+                      className="text-2xs text-neutral-500"
+                      title="Key measured by the DJ tool (no key tag in the file)"
+                    >
+                      ~
+                    </span>
+                  )}
+                </span>
               </td>
               <td className="px-3 py-2 text-sm text-neutral-300">{t.artist || "—"}</td>
               <td className="px-3 py-2 text-sm font-medium text-neutral-100">{t.title}</td>
@@ -298,6 +310,16 @@ function PreviewBar({ track, onClose }: { track: LibraryTrack; onClose: () => vo
       </div>
     </div>
   );
+}
+
+export function keyProgress(s: LibraryScanStatus): string | null {
+  const known = s.key_from_tag + s.key_from_analysis;
+  if (!s.total_tracks) return null;
+  const parts = [`Keys ${known}/${s.total_tracks}`];
+  if (s.key_from_analysis) parts.push(`${s.key_from_analysis} measured`);
+  if (s.key_todo) parts.push(`${s.key_todo} to measure`);
+  if (s.key_failed) parts.push(`${s.key_failed} failed`);
+  return parts.join(" · ");
 }
 
 function formatDuration(ms: number | null): string {

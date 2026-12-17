@@ -52,3 +52,37 @@ async def test_empty_inputs_are_noops(session):
     now = datetime.now(timezone.utc)
     assert await repo.upsert_entries([], now) == 0
     assert await repo.mark_missing([], now) == 0
+
+
+async def test_analysis_key_survives_retag_but_tag_wins(session):
+    repo = LibraryRepository(session)
+    t0 = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    await repo.upsert_entries([_entry("a.flac", camelot_key=None), _entry("b.flac", camelot_key="1A")], t0)
+    todo = await repo.next_without_key(10)
+    assert [t.rel_path for t in todo] == ["a.flac"]
+
+    await repo.save_key_analysis(todo[0].id, "5A", t0)
+    assert await repo.next_without_key(10) == []
+    row = (await session.execute(select(LibraryTrack).where(LibraryTrack.rel_path == "a.flac"))).scalar_one()
+    assert (row.camelot_key, row.key_source) == ("5A", "analysis")
+
+    # File re-tagged without a key (e.g. sorter wrote BPM): analysis is kept.
+    await repo.upsert_entries([replace(_entry("a.flac", camelot_key=None), mtime_ns=2)], t0)
+    await session.refresh(row)
+    assert (row.camelot_key, row.key_source) == ("5A", "analysis")
+
+    # File gets a real key tag: the tag wins.
+    await repo.upsert_entries([replace(_entry("a.flac", camelot_key="8B"), mtime_ns=3)], t0)
+    await session.refresh(row)
+    assert (row.camelot_key, row.key_source) == ("8B", "tag")
+
+
+async def test_failed_analysis_is_not_retried_and_counts(session):
+    repo = LibraryRepository(session)
+    t0 = datetime(2026, 12, 17, tzinfo=timezone.utc)
+    await repo.upsert_entries([_entry("x.flac", camelot_key=None), _entry("y.flac", camelot_key="2B")], t0)
+    (todo,) = await repo.next_without_key(10)
+    await repo.save_key_analysis(todo.id, None, t0, error="kon bestand niet lezen")
+    assert await repo.next_without_key(10) == []
+    counts = await repo.key_counts()
+    assert counts == {"present": 2, "key_from_tag": 1, "key_from_analysis": 0, "key_todo": 0, "key_failed": 1}

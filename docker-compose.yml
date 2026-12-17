@@ -283,6 +283,33 @@ services:
       retries: 2
       start_period: 60s
 
+  # Chain 13: Camelot key for NAS tracks without a key tag. Cold lane,
+  # gear-controlled (quiet = paused); results go to the DB, never the files.
+  library-analyzer:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/library-analyzer/Dockerfile
+    container_name: dj-library-analyzer
+    cpus: "1.5"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      NAS_LIBRARY_PATH: /nas
+    volumes:
+      - ${NAS_LIBRARY_HOST:-./data/nas-library}:/nas:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "library-analyzer"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
+
   metadata-worker:
     <<: *worker-base
     build:

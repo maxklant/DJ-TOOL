@@ -19,7 +19,7 @@ vi.mock("@/api/client", async () => {
 });
 
 import { api } from "@/api/client";
-import { Collection, CollectionTable } from "@/pages/Collection";
+import { Collection, CollectionTable, keyProgress } from "@/pages/Collection";
 
 const track = (over: Partial<LibraryTrack> = {}): LibraryTrack => ({
   id: "t1",
@@ -30,6 +30,7 @@ const track = (over: Partial<LibraryTrack> = {}): LibraryTrack => ({
   folder_genre: "Techno",
   bpm: 133,
   camelot_key: "8A",
+  key_source: "tag",
   duration_ms: 362_000,
   codec: "flac",
   bitrate_kbps: 900,
@@ -76,6 +77,7 @@ describe("Collection page", () => {
     vi.mocked(api.getLibraryStatus).mockReset().mockResolvedValue({
       state: "klaar", started_at: null, finished_at: "2026-12-17T01:00:00Z",
       files: 1, changed: 1, missing: 0, message: null, total_tracks: 1,
+      key_from_tag: 1, key_from_analysis: 0, key_todo: 0, key_failed: 0,
     });
     vi.mocked(api.requestLibraryScan).mockReset().mockResolvedValue({ requested: true });
   });
@@ -94,5 +96,30 @@ describe("Collection page", () => {
     render(withProviders(<Collection />));
     fireEvent.click(await screen.findByRole("button", { name: /scan now/i }));
     await waitFor(() => expect(api.requestLibraryScan).toHaveBeenCalled());
+  });
+});
+
+describe("key analysis (Chain 13)", () => {
+  it("marks measured keys", () => {
+    render(
+      <CollectionTable
+        tracks={[track({ key_source: "analysis" })]}
+        loading={false}
+        playingId={null}
+        onPlay={() => {}}
+      />,
+    );
+    expect(screen.getByTitle(/measured by the dj tool/i)).toBeInTheDocument();
+  });
+
+  it("summarises key progress", () => {
+    const base = {
+      state: "klaar", started_at: null, finished_at: null, files: 10, changed: 0,
+      missing: 0, message: null, total_tracks: 10,
+    };
+    expect(keyProgress({ ...base, key_from_tag: 6, key_from_analysis: 2, key_todo: 1, key_failed: 1 }))
+      .toBe("Keys 8/10 · 2 measured · 1 to measure · 1 failed");
+    expect(keyProgress({ ...base, total_tracks: 0, key_from_tag: 0, key_from_analysis: 0, key_todo: 0, key_failed: 0 }))
+      .toBeNull();
   });
 });

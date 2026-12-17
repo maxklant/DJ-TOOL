@@ -18,8 +18,8 @@ Ordered list of build chains. Each chain has a status flag. Update on chain comp
 | 10 | Frontend Foundation | done | React shell, layout, websocket updates, theme |
 | 11 | Tinder Review UI | done | Swipe cards, autoplay queue, keyboard, spectrogram |
 | 12 | NAS Library | done | Read-only index of the homelab NAS library, Collection page, library-scanner |
-| 13 | Library Key Analysis | pending | Camelot key for NAS tracks without a key tag |
-| 14 | Set Builder | blocked | Needs a MASTER_SPEC revision: "transition intelligence" / "recommendation systems" are V1 exclusions |
+| 13 | Library Key Analysis | done | library-analyzer (cold lane), key estimation promoted to shared/audio_io/key.py |
+| 14 | Set Builder | pending | MASTER_SPEC revision approved by Max (2026-12-17): set building with suggestions moves out of the V1 exclusions |
 | 15 | Rekordbox XML Export | pending | Sets/playlists as Rekordbox XML pointing at the NAS library |
 | 16 | Manual Download Queue | pending | Wanted-tracks list with store/Hypeddit search links; Downloads folder → NAS inkomend |
 

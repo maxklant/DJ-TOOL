@@ -71,6 +71,11 @@ async def test_filters(client):
     assert r["total"] == 5 and any(t["missing"] for t in r["items"])
 
 
+async def test_bpm_is_rounded_and_key_source_is_exposed(client):
+    r = (await client.get("/library", params={"q": "doppler"})).json()
+    assert r["items"][0]["bpm"] == 133.0 and r["items"][0]["key_source"] == "tag"
+
+
 async def test_bad_key_is_rejected(client):
     assert (await client.get("/library", params={"camelot_key": "13A"})).status_code == 422
 
@@ -87,6 +92,8 @@ async def test_scan_request_and_status(client):
     await client.redis.hset("library:scan:status", mapping={"state": "klaar", "files": "4"})
     s = (await client.get("/library/status")).json()
     assert s["state"] == "klaar" and s["files"] == 4 and s["total_tracks"] == 4
+    # 3 of the 4 present tracks have a key tag, the "Onbekend genre" one has none.
+    assert (s["key_from_tag"], s["key_from_analysis"], s["key_todo"], s["key_failed"]) == (3, 0, 1, 0)
 
 
 async def test_audio_unknown_id_is_404(client):

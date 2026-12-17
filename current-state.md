@@ -8,23 +8,22 @@ Update via the ritual in `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## Chain 12 — NAS Library — 2026-12-17
+## Chain 13 — Library Key Analysis — 2026-12-17
 Completed:
-- `shared/library/camelot.py` (Camelot / Open Key / musical key tags → Camelot) and `shared/library/nas_scan.py` (walk, tag read via mutagen, `plan_sync`), 44 tests.
-- `library_tracks` model + migration 0005 + `db/repositories/library.py` (upsert on rel_path, `missing_since` instead of delete), 3 DB tests.
-- `services/library-scanner/` (new service): scan every `LIBRARY_SCAN_INTERVAL_S` (900) or on `library:scan:requested`; status hash `library:scan:status`; heartbeat; refuses to flag rows missing when `/nas` is absent or empty; retries after 60 s on errors. 4 tests.
-- api `routes/library.py` + `library-scanner` in `_KNOWN_WORKERS`; 7 route tests against Postgres.
-- Frontend `pages/Collection.tsx` (search, genre, BPM/key/length filters via TrackFilterBar, paging, preview player, "Scan now"), sidebar item + shortcut `c`; 4 vitest tests.
-- `docker-compose.yml`: `library-scanner` service; `${NAS_LIBRARY_HOST:-./data/nas-library}:/nas:ro` on api + scanner; `.env.example` documents `NAS_LIBRARY_HOST`, `LIBRARY_SCAN_INTERVAL_S`.
-API changes: `GET /library`, `GET /library/genres`, `GET /library/status`, `POST /library/scan`, `GET /library/{id}/audio`.
-Schema changes: new table `library_tracks` (DATABASE_SCHEMA rev 4). ARCHITECTURE rev 2, WORKER_CONTRACTS rev 4.
+- Key estimation promoted to `shared/audio_io/key.py` (same Krumhansl-Schmuckler + Camelot table, optional excerpt). `services/metadata-worker/app/key.py` now re-exports it with its own sample-rate default; metadata-worker tests unchanged (52 green).
+- Migration 0006: `library_tracks.key_source`, `key_analyzed_at`, `key_error` + partial index for the to-do list. Scanner upsert: a key tag wins; without one a measured key is kept (`COALESCE`).
+- `services/library-analyzer/` (new service, cold lane): GearLever `cold` slot per track, max 2 parallel, 120 s excerpt from 25 % in, failures recorded once. Progress hash `library:keys:status`. 5 tests.
+- `/library/status`: `key_from_tag`, `key_from_analysis`, `key_todo`, `key_failed`; `/library` items: `key_source`, BPM rounded to 0.1. Collection page shows key progress and marks measured keys with `~`. `library-analyzer` in `_KNOWN_WORKERS`.
+- `docker-compose.yml`: `library-analyzer` service (`cpus: 1.5`, read-only `/nas`).
+API changes: `/library/status` key counts; `key_source` on library items.
+Schema changes: migration 0006 (DATABASE_SCHEMA rev 5). ARCHITECTURE rev 3, WORKER_CONTRACTS rev 5.
 Known issues:
-- Homelab: set `NAS_LIBRARY_HOST=/mnt/muziek/bibliotheek` in the server `.env` (done by homelab `djtool-setup.sh`).
-- The search-worker duration-filter change on the laptop is still uncommitted and untouched by this chain.
-Next tasks: Chain 13 (key analysis for NAS tracks without a key tag). Chain 14 needs a MASTER_SPEC revision first (V1 exclusions).
+- Krumhansl-Schmuckler on chroma is roughly right for most dance music but not perfect; measured keys are marked `~` in the UI. A key tag in the file always wins.
+Next tasks: Chain 14 (set builder) — first the approved MASTER_SPEC revision.
 
 ## Milestone history
 
+- Chain 13 (2026-12-17): library-analyzer + shared key estimation; measured Camelot keys for NAS tracks without a key tag. Archived: docs/history/2026-12-17-chain-12.md
 - Chain 12 (2026-12-17): NAS library: library_tracks + library-scanner + /library routes + Collection page. Archived: docs/history/2026-05-14-v1-integration.md
 - Chain 11 (2026-05-13): Tinder Review UI. `services/api/app/services/` (new package): `spectrogram.py` (librosa+matplotlib pure renderer) and `review_actions.py` (approve/reject/archive with deterministic uuid5 event_id, internal commit-then-publish, cross-decision conflict guard, archive→next-best re-queue, exhaustion→FAILED_REVIEW). `services/api/app/routes/`: `spectrogram.py` (GET /tracks/{id}/spectrogram cached PNG), `review.py` (list/detail/3 actions), plus `GET /tracks/{id}/audio` appended to `tracks.py`. `services/frontend/src/review/`: SwipeCard (Framer Motion drag + initials placeholder), WaveformPlayer (Wavesurfer.js v7 + autoplay), SpectrogramPanel (lazy toggle), ReviewDeck (TanStack mutations + 5 shortcuts), ReviewPage. `App.tsx` routes between Dashboard/ReviewPage via `ui.view` with `r`/`Escape` shortcuts. 33 new tests green (28 api + 13 frontend). No frozen-file changes. No event schema changes (approve reuses `candidate.scored(decision="auto")`). Archived: docs/history/2026-05-12-chain-10.md
 - Chain 10 (2026-05-12): Frontend Foundation. `services/api/` gained `/system/gear` (R/W via `GearLever`), `/tracks?bucket=...` (5-panel queue queries — 4 status-filter buckets + 1 review-queue join), `/tracks/{id}/waveform` (streams `.waveforms/<id>.json` from MUSIC_LIBRARY_PATH), and `WS /ws` (`WebSocketHub` + `StreamTailer` fan-out of 11 dashboard streams from `$`). `services/frontend/` Vite + React 18 + TS + Tailwind (Tailwind-default breakpoints resolved) + Framer Motion + Zustand (theme/shortcuts/ui stores) + TanStack Query + Vitest scaffold; responsive layout (drawer below md, 2-col below lg, 5-col above); 5 queue panels (pending/in_progress/review/failed/done) bound to TanStack queries with per-event WS invalidation; theme toggle + `t`/`?` shortcuts + auto-populating help overlay. 29 new tests green (21 api + 8 frontend), 715 total tests green. Resolved breakpoint open-question. Archived: docs/history/2026-05-12-chain-9.md
