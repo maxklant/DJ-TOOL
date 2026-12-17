@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 5
+revision: 6
 budget_tokens: 6000
 ---
+
+<!-- rev 6 (2026-12-17): Chain 14 added dj_sets + dj_set_tracks (migration 0007). -->
 
 <!-- rev 5 (2026-12-17): Chain 13 added key_source / key_analyzed_at / key_error to library_tracks (migration 0006). -->
 
@@ -246,6 +248,28 @@ CREATE INDEX idx_library_tracks_key_todo ON library_tracks(first_seen_at)
 
 A key tag in the file always wins. Without one, a key measured by the
 library-analyzer survives re-tagging of the file (the scanner upsert keeps it).
+
+## dj_sets / dj_set_tracks (Chain 14, set builder)
+
+A set is an ordered list of NAS library tracks. The track list is rewritten
+as a whole on every change, so `position` is always 0..n-1.
+
+```sql
+CREATE TABLE dj_sets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE dj_set_tracks (
+  set_id UUID REFERENCES dj_sets(id) ON DELETE CASCADE,
+  position INT,
+  library_track_id UUID NOT NULL REFERENCES library_tracks(id) ON DELETE CASCADE,
+  PRIMARY KEY (set_id, position)
+);
+CREATE INDEX idx_dj_set_tracks_track ON dj_set_tracks(library_track_id);
+```
 
 ## Migrations
 

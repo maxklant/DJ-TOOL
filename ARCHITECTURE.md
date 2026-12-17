@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 3
+revision: 4
 budget_tokens: 10000
 ---
+
+<!-- rev 4 (2026-12-17): Chain 14 added DJ sets (`/sets`, rule-based suggestions in shared/library/harmonic.py); api only, no worker. -->
 
 <!-- rev 3 (2026-12-17): Chain 13 added library-analyzer; key estimation promoted to shared/audio_io/key.py. -->
 
@@ -70,6 +72,8 @@ All workers consume from and emit to Redis. State changes are persisted to Postg
 | `frontend-service` | React dev/prod build | n/a |
 
 The NAS library (`NAS_LIBRARY_HOST`, mounted read-only at `/nas` in `api` and `library-scanner`) is a second, independent library: the homelab sorter files tracks there, the DJ tool only reads it. The api serves it at `/library` (Chain 12).
+
+DJ sets (Chain 14) are ordered lists of NAS library tracks in `dj_sets` / `dj_set_tracks`. The api serves them at `/sets` and computes next-track suggestions on request with the fixed rules in `shared/library/harmonic.py` (Camelot neighbours, tempo tolerance, genre folder). No worker and no event is involved; the same input always gives the same suggestions.
 
 `validation-worker` is split by stage but shares code. The two stages are deployed as separate processes consuming different events (see `WORKER_CONTRACTS.md`).
 

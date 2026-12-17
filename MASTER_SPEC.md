@@ -1,9 +1,11 @@
 ---
 status: frozen
-frozen_at: 2026-05-09
-revision: 1
+frozen_at: 2026-12-17
+revision: 2
 budget_tokens: 4800
 ---
+
+<!-- rev 2 (2026-12-17, approved by Max): V2 scope added for the NAS library work (Chains 12-16). Rule-based set building moves out of the exclusions; ML recommendation, automatic crate generation and transition AI stay excluded. -->
 
 # MASTER_SPEC — DJ Tool
 
@@ -128,6 +130,18 @@ Spotify ingestion, playlist sync, slskd integration, normalization engine, scori
 - GPU acceleration
 
 These are explicitly out of scope until V1 is stable. `CLAUDE_RULES.md` requires sessions to refuse implementation requests for these.
+
+## V2 scope (approved 2026-12-17)
+
+V1 is running on the homelab server. V2 adds the homelab's NAS music library as a second, read-only library next to the acquisition pipeline:
+
+- NAS library browsing (Collection page) — Chain 12
+- Camelot key for library tracks without a key tag — Chain 13
+- **Manual set builder with rule-based next-track suggestions** (neighbouring Camelot key, tempo within a tolerance, same genre folder). The DJ picks every track; nothing is generated automatically — Chain 14
+- Rekordbox XML export of sets — Chain 15
+- Manual download queue (wanted tracks + store links; the DJ downloads by hand) — Chain 16
+
+Still excluded in V2: ML ranking, learned recommendation systems, automatic crate or set generation, transition AI (beyond the fixed key/tempo rules above), advanced cue-point AI, and automating third-party download gates (follow/like/repost tasks).
 
 ## Most likely failure modes
 
