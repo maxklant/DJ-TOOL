@@ -16,6 +16,7 @@ vi.mock("@/api/client", async () => {
       putSetTracks: vi.fn(),
       deleteSet: vi.fn(),
       getSetSuggestions: vi.fn(),
+      importRekordbox: vi.fn(),
       listLibrary: vi.fn(),
       listLibraryGenres: vi.fn(),
     },
@@ -23,7 +24,7 @@ vi.mock("@/api/client", async () => {
 });
 
 import { api } from "@/api/client";
-import { Sets, transitionText } from "@/pages/Sets";
+import { Sets, importSummaryText, transitionText } from "@/pages/Sets";
 
 const t = (id: string, title: string, key: string | null, bpm: number | null): LibraryTrack => ({
   id, rel_path: `T/${title}.flac`, artist: "A", title, genre: "Techno", folder_genre: "Techno",
@@ -93,5 +94,33 @@ describe("Sets page", () => {
     await screen.findByText("Start");
     expect(screen.getByRole("link", { name: /^Rekordbox XML$/ })).toHaveAttribute("href", "/api/sets/s1/rekordbox.xml");
     expect(screen.getByRole("link", { name: /All sets/ })).toHaveAttribute("href", "/api/sets/export/rekordbox.xml");
+  });
+
+  it("imports a Rekordbox XML and shows what was found", async () => {
+    vi.mocked(api.importRekordbox).mockResolvedValue({
+      playlists: [{ name: "Gigs / Zaterdag", set_id: "s1", created: true, tracks: 3, matched: 2, truncated: false }],
+      tracks_total: 3, tracks_matched: 2, missing_total: 1,
+      missing: [{ artist: "Nobody", title: "Gone", location: "C:/Users/maxkl/Music/gone.mp3", playlists: ["Gigs / Zaterdag"] }],
+      wanted_added: 0,
+    });
+    render(wrap(<Sets />));
+    await screen.findByText("Start");
+    const button = screen.getByRole("button", { name: "Import playlists" });
+    expect(button).toBeDisabled();
+    const file = new File(["<DJ_PLAYLISTS/>"], "rekordbox.xml", { type: "text/xml" });
+    fireEvent.change(screen.getByLabelText("Rekordbox XML file"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(button);
+    await waitFor(() => expect(api.importRekordbox).toHaveBeenCalledWith(file, true));
+    expect(await screen.findByText("1 playlists → 1 sets · 2 of 3 tracks found on the NAS")).toBeInTheDocument();
+    expect(screen.getByText("1 not on the NAS")).toBeInTheDocument();
+  });
+});
+
+describe("importSummaryText", () => {
+  it("mentions wanted additions only when there are any", () => {
+    const base = { playlists: [], tracks_total: 10, tracks_matched: 9, missing_total: 1, missing: [], wanted_added: 0 };
+    expect(importSummaryText(base)).toBe("0 playlists → 0 sets · 9 of 10 tracks found on the NAS");
+    expect(importSummaryText({ ...base, wanted_added: 1 })).toContain("1 added to Wanted");
   });
 });

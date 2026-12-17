@@ -324,6 +324,7 @@ export interface SetSummary {
   track_count: number;
   duration_ms: number;
   updated_at: string;
+  source?: "manual" | "rekordbox";
 }
 
 export interface SetTransition {
@@ -343,6 +344,7 @@ export interface SetDetail {
   id: string;
   name: string;
   notes: string | null;
+  source?: "manual" | "rekordbox";
   duration_ms: number;
   tracks: SetTrack[];
 }
@@ -368,7 +370,7 @@ export interface WantedItem {
   title: string;
   notes: string | null;
   url: string | null;
-  origin: "manual" | "pipeline";
+  origin: "manual" | "pipeline" | "rekordbox";
   status: WantedStatus;
   created_at: string;
   found_at: string | null;
@@ -381,4 +383,31 @@ export interface WantedInput {
   title: string;
   notes?: string | null;
   url?: string | null;
+}
+
+// Rekordbox playlist import — POST /sets/import/rekordbox (Chain 17).
+
+export interface ImportedPlaylist {
+  name: string;
+  set_id: string | null;
+  created: boolean;
+  tracks: number;
+  matched: number;
+  truncated: boolean;
+}
+
+export interface RekordboxMissingTrack {
+  artist: string;
+  title: string;
+  location: string;
+  playlists: string[];
+}
+
+export interface RekordboxImportResult {
+  playlists: ImportedPlaylist[];
+  tracks_total: number;
+  tracks_matched: number;
+  missing_total: number;
+  missing: RekordboxMissingTrack[];
+  wanted_added: number;
 }

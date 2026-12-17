@@ -6,13 +6,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import {
+  ApiError,
   api,
   libraryGenresQueryKey,
   setQueryKey,
   setSuggestionsQueryKey,
   setsQueryKey,
+  wantedQueryKey,
 } from "@/api/client";
-import type { LibraryTrack, SetDetail, SetTransition } from "@/api/types";
+import type { LibraryTrack, RekordboxImportResult, SetDetail, SetTransition } from "@/api/types";
 import { PreviewBar } from "@/pages/Collection";
 import {
   ChevronDown,
@@ -89,7 +91,14 @@ export function Sets() {
                     (s.id === selected ? "bg-accent/15 text-neutral-100" : "text-neutral-400 hover:bg-surface-hover")
                   }
                 >
-                  <div className="truncate text-sm font-medium">{s.name}</div>
+                  <div className="flex items-center gap-1">
+                    <span className="truncate text-sm font-medium">{s.name}</span>
+                    {s.source === "rekordbox" && (
+                      <span title="Imported from Rekordbox" className="shrink-0 rounded bg-white/5 px-1 text-2xs text-neutral-400">
+                        RB
+                      </span>
+                    )}
+                  </div>
                   <div className="text-2xs text-neutral-500">
                     {s.track_count} tracks · {formatDuration(s.duration_ms)}
                   </div>
@@ -113,6 +122,12 @@ export function Sets() {
               </li>
             )}
           </ul>
+          <RekordboxImport onImported={(firstSetId) => {
+            queryClient.invalidateQueries({ queryKey: setsQueryKey });
+            queryClient.invalidateQueries({ queryKey: ["sets"] });
+            queryClient.invalidateQueries({ queryKey: wantedQueryKey });
+            if (firstSetId) setSelected(firstSetId);
+          }} />
         </aside>
 
         <main className="min-w-0 flex-1">
@@ -431,5 +446,101 @@ function RekordboxHelp() {
       </ol>
       <p className="mt-1">Tracks point at M:/bibliotheek, so the NAS drive must be mapped as M:.</p>
     </details>
+  );
+}
+
+
+// Chain 17: Rekordbox playlists → sets. The XML from Rekordbox's
+// "File → Export Collection in xml format" goes to the api as-is; tracks
+// are matched to the NAS library by location, then by artist and title.
+function RekordboxImport({ onImported }: { onImported: (firstSetId: string | null) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [toWanted, setToWanted] = useState(false);
+  const run = useMutation({
+    mutationFn: () => api.importRekordbox(file as File, toWanted),
+    onSuccess: (r) => onImported(r.playlists.find((p) => p.set_id)?.set_id ?? null),
+  });
+  const r = run.data;
+
+  return (
+    <section className="space-y-2 border-t border-white/5 pt-3">
+      <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">Import from Rekordbox</h2>
+      <p className="px-1 text-2xs text-neutral-500">
+        In Rekordbox: File → Export Collection in xml format. Every playlist becomes a set; importing again
+        replaces those sets.
+      </p>
+      <input
+        type="file"
+        accept=".xml,application/xml,text/xml"
+        aria-label="Rekordbox XML file"
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        className="block w-full text-2xs text-neutral-400 file:mr-2 file:rounded file:border-0 file:bg-surface-input file:px-2 file:py-1 file:text-neutral-200"
+      />
+      <label className="flex items-start gap-2 px-1 text-2xs text-neutral-400">
+        <input type="checkbox" checked={toWanted} onChange={(e) => setToWanted(e.target.checked)} />
+        Put tracks that are not on the NAS on the Wanted list
+      </label>
+      <button
+        type="button"
+        disabled={!file || run.isPending}
+        onClick={() => run.mutate()}
+        className="w-full rounded bg-accent/20 px-2 py-1.5 text-xs text-accent hover:bg-accent/30 disabled:opacity-40"
+      >
+        {run.isPending ? "Importing…" : "Import playlists"}
+      </button>
+      {run.error && (
+        <p role="alert" className="px-1 text-2xs text-signal-stop">
+          {run.error instanceof ApiError ? run.error.detail : String(run.error)}
+        </p>
+      )}
+      {r && <ImportSummary result={r} />}
+    </section>
+  );
+}
+
+export function importSummaryText(r: RekordboxImportResult): string {
+  const sets = r.playlists.filter((p) => p.set_id).length;
+  const parts = [
+    `${r.playlists.length} playlists → ${sets} sets`,
+    `${r.tracks_matched} of ${r.tracks_total} tracks found on the NAS`,
+  ];
+  if (r.wanted_added) parts.push(`${r.wanted_added} added to Wanted`);
+  return parts.join(" · ");
+}
+
+function ImportSummary({ result }: { result: RekordboxImportResult }) {
+  const truncated = result.playlists.filter((p) => p.truncated);
+  return (
+    <div role="status" className="space-y-1 px-1 text-2xs text-neutral-400">
+      <p className="text-neutral-200">{importSummaryText(result)}</p>
+      {truncated.length > 0 && (
+        <p className="text-signal-warn">
+          Cut off at 1000 tracks: {truncated.map((p) => p.name).join(", ")}
+        </p>
+      )}
+      {result.missing_total > 0 && (
+        <details>
+          <summary className="cursor-pointer select-none hover:text-neutral-200">
+            {result.missing_total} not on the NAS
+          </summary>
+          <ul className="mt-1 max-h-64 space-y-1 overflow-auto">
+            {result.missing.map((m, i) => (
+              <li key={i}>
+                <div className="text-neutral-300">
+                  {m.artist || "?"} – {m.title || "?"}
+                </div>
+                <div className="truncate text-neutral-600" title={m.location}>
+                  {m.location}
+                </div>
+              </li>
+            ))}
+            {result.missing_total > result.missing.length && (
+              <li className="text-neutral-600">… and {result.missing_total - result.missing.length} more</li>
+            )}
+          </ul>
+          <p className="mt-1">Have these files? Put them in M:\inkomend; the sorter adds them to the library.</p>
+        </details>
+      )}
+    </div>
   );
 }

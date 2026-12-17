@@ -15,6 +15,7 @@ import type {
   SetSuggestion,
   SetSummary,
   PlaylistList,
+  RekordboxImportResult,
   PlaylistSummary,
   ReviewActionResult,
   ReviewDetail,
@@ -180,6 +181,21 @@ export const api = {
     if (opts.genre) params.set("genre", opts.genre);
     if (opts.tolerancePct) params.set("tolerance_pct", String(opts.tolerancePct));
     return jsonGet<SetSuggestion[]>(`/sets/${id}/suggestions?${params.toString()}`);
+  },
+
+  // Rekordbox playlist import (Chain 17): the exported XML goes up as-is.
+  importRekordbox: async (file: Blob, addMissingToWanted: boolean): Promise<RekordboxImportResult> => {
+    const params = new URLSearchParams();
+    if (addMissingToWanted) params.set("add_missing_to_wanted", "true");
+    const resp = await fetch(`${BASE}/sets/import/rekordbox?${params.toString()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/xml" },
+      body: file,
+    });
+    if (!resp.ok) {
+      throw new ApiError(resp.status, await readDetail(resp));
+    }
+    return (await resp.json()) as RekordboxImportResult;
   },
 
   // Wanted list (Chain 16)

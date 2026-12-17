@@ -62,6 +62,18 @@ def split_title(title: str) -> tuple[str, str]:
     return fold(base), version
 
 
+def split_artist_from_title(artist: str, title: str) -> tuple[str, str]:
+    """Files without an artist tag often carry "Artist - Title" in the
+    title. Split that, unless the part after the dash is just a version
+    ("Song - Extended Mix")."""
+    if fold(artist) or " - " not in (title or ""):
+        return artist, title
+    head, tail = title.split(" - ", 1)
+    if not fold(head) or _is_version(_BRACKETS.sub(" ", tail)):
+        return artist, title
+    return head.strip(), tail.strip()
+
+
 def primary_artist(artist: str) -> str:
     parts = [p for p in _ARTIST_SPLIT.split(artist or "") if p and p.strip()]
     return fold(parts[0]) if parts else ""
@@ -86,6 +98,7 @@ def build_index(rows: Iterable[tuple[UUID, str, str]]) -> LibraryIndex:
     """rows: (library_track_id, artist, title), in a stable order."""
     index: LibraryIndex = {}
     for track_id, artist, title in rows:
+        artist, title = split_artist_from_title(artist, title)
         base, version = split_title(title)
         if base:
             index.setdefault(base, []).append(_Entry(f" {fold(artist)} ", version, track_id))
@@ -96,6 +109,7 @@ def find_match(artist: str, title: str, index: LibraryIndex) -> Optional[UUID]:
     """First library track with the same base title, the wanted primary
     artist among its artists, and — if the wanted title names a version
     (e.g. Extended Mix) — the same version."""
+    artist, title = split_artist_from_title(artist, title)
     base, version = split_title(title)
     who = primary_artist(artist)
     if not base or not who:
@@ -134,5 +148,5 @@ def search_links(artist: str, title: str) -> list[dict[str, str]]:
 
 __all__ = [
     "LibraryIndex", "build_index", "find_match", "fold", "match_key", "primary_artist",
-    "search_links", "search_query", "split_title",
+    "search_links", "search_query", "split_artist_from_title", "split_title",
 ]

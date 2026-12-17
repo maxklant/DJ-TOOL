@@ -8,23 +8,25 @@ Update via the ritual in `CONTEXT_COMPRESSION.md`.
 
 ---
 
-## Chain 16 — Manual Download Queue — 2026-12-17
+## Chain 17 — Rekordbox Playlist Import — 2026-12-17
 Completed:
-- `shared/library/wanted.py`: matching rules (folded primary artist among the library credits, same base title, same version when the wanted title names one; "Original Mix" counts as none) and store search links (Beatport, Traxsource, Bandcamp, SoundCloud, Hypeddit via a site search). 6 tests.
-- Migration 0008 `wanted_tracks` (DATABASE_SCHEMA rev 7); `db/repositories/wanted.py` with `match_library`.
-- api `/wanted`: `GET` (status filter), `POST` (409 on duplicate, links http/https only), `PATCH`, `DELETE`, `POST /wanted/import-failed` (rejected + failed-review playlist tracks, once), `POST /wanted/match`. 3 route tests.
-- library-scanner: `after_scan` hook runs the match after scans with changes, in its own transaction; failures are logged, the scan still succeeds; status gains `wanted_found` (WORKER_CONTRACTS rev 6). 2 tests.
-- Frontend `pages/Wanted.tsx` (sidebar "Wanted", shortcut `w`): add form, filter tabs with counts, search links (new tab, noopener), Got it / Drop / Back to wanted / Delete, import + "Check library now". 4 vitest tests.
-- ARCHITECTURE rev 6. Homelab script `VERPLAATS DOWNLOADS NAAR NAS.cmd` (laptop Downloads → M:\inkomend).
-API changes: `/wanted` routes.
-Schema changes: migration 0008.
+- MASTER_SPEC rev 3 (requested by Max): Rekordbox playlist import added to the V2 scope.
+- `shared/library/rekordbox_import.py`: `DJ_PLAYLISTS` parser (folder paths "A / B", `KeyType` 0/1, own "DJ-tool sets" folder skipped, DOCTYPE/ENTITY refused), `location_to_path`, `rel_under_root`, `LibraryMatcher` (location under `REKORDBOX_LIBRARY_ROOT` first, then artist/title). 6 tests.
+- `shared/library/wanted.py`: `split_artist_from_title` so untagged files with "Artist - Title" in the title still match (wanted list and import). 1 test.
+- Migration 0009: `dj_sets.source` / `source_key` (unique per imported playlist), wanted origin `rekordbox` (DATABASE_SCHEMA rev 8).
+- api `POST /sets/import/rekordbox` (raw XML, ≤100 MB, `?add_missing_to_wanted=`, `?root=`): creates or replaces one set per playlist, never touches manual sets (name clash → "(Rekordbox)" suffix), reports tracks not on the NAS. `SetSummary`/`SetDetail` gain `source`. Set limit 300 → 1000 tracks. 3 route tests. ARCHITECTURE rev 7.
+- Sets page: "Import from Rekordbox" panel (file, Wanted checkbox, summary, list of missing tracks with their Rekordbox location), "RB" badge on imported sets. 2 vitest tests.
+- Homelab (outside this repo): nginx `client_max_body_size 100m` for `/api/`.
+API changes: `POST /sets/import/rekordbox`; `source` on set responses.
+Schema changes: migration 0009.
 Known issues:
-- Matching is by name only; a track with a very different title in its tags (e.g. a typo) has to be ticked off by hand ("Got it").
-- Zip downloads are not unpacked; Max unpacks them before moving.
-Next tasks: none planned in the V2 scope; candidates: energy/mood fields for sets (needs a MASTER_SPEC decision).
+- Editing an imported set and importing again overwrites the edits (by design: the playlist in Rekordbox is the source).
+- Matching is by name when the Rekordbox file is not on the NAS share; renamed or differently tagged copies may be listed as missing.
+Next tasks: test with Max's real export.
 
 ## Milestone history
 
+- Chain 17 (2026-12-17): Rekordbox playlist import (XML export → sets of NAS tracks); MASTER_SPEC rev 3. Archived: docs/history/2026-12-17-chain-16.md
 - Chain 16 (2026-12-17): manual download queue (wanted_tracks, search links, ticked off by the library-scanner). Archived: docs/history/2026-12-17-chain-15.md
 - Chain 15 (2026-12-17): Rekordbox XML export of sets (one or all), locations on the mapped NAS share. Archived: docs/history/2026-12-17-chain-14.md
 - Chain 14 (2026-12-17): set builder: dj_sets, rule-based suggestions (harmonic.py), Sets page; MASTER_SPEC rev 2. Archived: docs/history/2026-12-17-chain-13.md

@@ -16,6 +16,7 @@ from app.routes import (
     diagnostics_router,
     ingest_router,
     library_router,
+    rekordbox_import_router,
     sets_router,
     playlists_router,
     review_router,
@@ -92,6 +93,7 @@ app.include_router(review_router)
 app.include_router(ingest_router)
 app.include_router(library_router)
 app.include_router(sets_router)
+app.include_router(rekordbox_import_router)
 app.include_router(wanted_router)
 register_ws_routes(app)
 

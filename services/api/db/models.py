@@ -369,8 +369,18 @@ class DjSet(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(Text, nullable=False)
     notes: Mapped[Optional[str]] = mapped_column(Text)
+    # Chain 17: 'rekordbox' sets come from a Rekordbox XML import and are
+    # replaced on the next import of the same playlist (`source_key`).
+    source: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'manual'"))
+    source_key: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = _ts_now()
     updated_at: Mapped[datetime] = _ts_now()
+
+    __table_args__ = (
+        CheckConstraint("source IN ('manual', 'rekordbox')", name="ck_dj_sets_source"),
+        Index("uq_dj_sets_rekordbox_key", "source_key", unique=True,
+              postgresql_where=text("source = 'rekordbox'")),
+    )
 
 
 class DjSetTrack(Base):
@@ -420,7 +430,7 @@ class WantedTrack(Base):
 
     __table_args__ = (
         CheckConstraint("status IN ('wanted', 'found', 'dropped')", name="ck_wanted_status"),
-        CheckConstraint("origin IN ('manual', 'pipeline')", name="ck_wanted_origin"),
+        CheckConstraint("origin IN ('manual', 'pipeline', 'rekordbox')", name="ck_wanted_origin"),
         Index("idx_wanted_status", "status"),
     )
 

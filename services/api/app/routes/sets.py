@@ -39,7 +39,7 @@ from shared.library.rekordbox_xml import DEFAULT_ROOT, XmlTrack, build_xml
 
 router = APIRouter(prefix="/sets", tags=["sets"])
 
-MAX_SET_TRACKS = 300
+MAX_SET_TRACKS = 1000
 CANDIDATE_POOL = 2000
 
 
@@ -49,6 +49,7 @@ class SetSummary(BaseModel):
     track_count: int
     duration_ms: int
     updated_at: datetime
+    source: str = "manual"          # 'manual' | 'rekordbox' (Chain 17)
 
 
 class SetCreate(BaseModel):
@@ -81,6 +82,7 @@ class SetDetail(BaseModel):
     id: UUID
     name: str
     notes: Optional[str] = None
+    source: str = "manual"
     duration_ms: int
     tracks: list[SetTrackOut]
 
@@ -128,7 +130,7 @@ async def _detail(session: AsyncSession, s: DjSet) -> SetDetail:
             transition=_transition_out(tracks[i - 1], t) if i else None,
         ))
     return SetDetail(
-        id=s.id, name=s.name, notes=s.notes,
+        id=s.id, name=s.name, notes=s.notes, source=s.source,
         duration_ms=sum(t.duration_ms or 0 for t in tracks),
         tracks=items,
     )
@@ -146,7 +148,8 @@ async def list_sets(session: AsyncSession = Depends(get_session)) -> list[SetSum
         .order_by(DjSet.updated_at.desc(), DjSet.name)
     )
     return [
-        SetSummary(id=s.id, name=s.name, track_count=int(c), duration_ms=int(d), updated_at=s.updated_at)
+        SetSummary(id=s.id, name=s.name, track_count=int(c), duration_ms=int(d), updated_at=s.updated_at,
+                   source=s.source)
         for s, c, d in rows.all()
     ]
 

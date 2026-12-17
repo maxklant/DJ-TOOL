@@ -59,3 +59,14 @@ def test_search_links_only_build_urls():
     assert [l["label"] for l in links] == ["Beatport", "Traxsource", "Bandcamp", "SoundCloud", "Hypeddit"]
     assert links[0]["url"] == "https://www.beatport.com/search?q=Ti%C3%ABsto+Lethal+Industry"
     assert links[4]["url"].startswith("https://www.google.com/search?q=site%3Ahypeddit.com+")
+
+
+def test_artist_hidden_in_the_title_of_untagged_files():
+    from shared.library.wanted import split_artist_from_title
+    assert split_artist_from_title("", "FISHER (OZ), AR_CO - Ocean (Extended Mix)") == \
+        ("FISHER (OZ), AR_CO", "Ocean (Extended Mix)")
+    assert split_artist_from_title("", "Song - Extended Mix") == ("", "Song - Extended Mix")
+    assert split_artist_from_title("Real Artist", "A - B") == ("Real Artist", "A - B")
+    lib = uuid4()
+    idx = build_index([(lib, "", "FISHER (OZ), AR_CO - Ocean (Extended Mix)")])
+    assert find_match("FISHER (OZ)", "Ocean (Extended Mix)", idx) == lib
