@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 2
+revision: 3
 budget_tokens: 10000
 ---
+
+<!-- rev 3 (2026-12-17): Chain 13 added library-analyzer; key estimation promoted to shared/audio_io/key.py. -->
 
 <!-- rev 2 (2026-12-17): Chain 12 added library-scanner and the read-only NAS library mount. -->
 
@@ -64,6 +66,7 @@ All workers consume from and emit to Redis. State changes are persisted to Postg
 | `fingerprint-worker` | Chromaprint, dedup decisions | cold |
 | `export-worker` | Rekordbox export, metadata embedding | cold |
 | `library-scanner` | Indexes the read-only NAS library into `library_tracks` (Chain 12) | periodic |
+| `library-analyzer` | Camelot key for NAS tracks without a key tag; results in the DB only (Chain 13) | cold |
 | `frontend-service` | React dev/prod build | n/a |
 
 The NAS library (`NAS_LIBRARY_HOST`, mounted read-only at `/nas` in `api` and `library-scanner`) is a second, independent library: the homelab sorter files tracks there, the DJ tool only reads it. The api serves it at `/library` (Chain 12).

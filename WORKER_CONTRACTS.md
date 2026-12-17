@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 4
+revision: 5
 budget_tokens: 6000
 ---
+
+<!-- rev 5 (2026-12-17): Chain 13 added library-analyzer. -->
 
 <!-- rev 4 (2026-12-17): Chain 12 added library-scanner (periodic, not a BaseWorker subclass). -->
 
@@ -197,3 +199,19 @@ Responsibilities:
 - If the folder is missing, or empty while rows exist, flag nothing (unmounted NAS) and retry after 60 s.
 - Refresh `worker:heartbeat:library-scanner` (TTL 90 s) while idle and between batches, like BaseWorker.
 - Not gear-controlled: it reads tags only, no audio analysis, so its load is small.
+
+## library-analyzer (cold lane, Chain 13)
+
+| | |
+|---|---|
+| Input | `library_tracks` rows with `camelot_key IS NULL AND key_analyzed_at IS NULL AND missing_since IS NULL`, oldest first |
+| Output | none (no events); progress in Redis hash `library:keys:status` |
+| DB writes | `camelot_key` + `key_source='analysis'` + `key_analyzed_at`, or `key_analyzed_at` + `key_error` on failure |
+
+Responsibilities:
+
+- Take a `cold` slot from the GearLever for every track (quiet = paused, normal = one at a time); never more than 2 in parallel, also in turbo.
+- Analyse a 120 s excerpt starting 25 % into the track with the shared Krumhansl-Schmuckler detector (`shared/audio_io/key.py`).
+- Each track is analysed once; failures are recorded, not retried.
+- Never write to the audio file.
+- Refresh `worker:heartbeat:library-analyzer` while idle and after each batch.

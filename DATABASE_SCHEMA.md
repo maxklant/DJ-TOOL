@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 4
+revision: 5
 budget_tokens: 6000
 ---
+
+<!-- rev 5 (2026-12-17): Chain 13 added key_source / key_analyzed_at / key_error to library_tracks (migration 0006). -->
 
 <!-- rev 4 (2026-12-17): Chain 12 added library_tracks (read-only index of the NAS library, filled by library-scanner). See migration 0005. -->
 
@@ -224,6 +226,9 @@ CREATE TABLE library_tracks (
   folder_genre TEXT,                      -- top-level folder (the sorter's genre)
   bpm REAL,
   camelot_key TEXT,                       -- normalised to Camelot (8A, 11B, ...)
+  key_source TEXT,                        -- 'tag' (file) | 'analysis' (library-analyzer), Chain 13
+  key_analyzed_at TIMESTAMPTZ,            -- set once per track, also on failure
+  key_error TEXT,
   duration_ms INT,
   codec TEXT NOT NULL,                    -- flac | mp3 | wav | aiff | m4a
   bitrate_kbps INT,
@@ -235,7 +240,12 @@ CREATE TABLE library_tracks (
 CREATE INDEX idx_library_tracks_bpm ON library_tracks(bpm);
 CREATE INDEX idx_library_tracks_key ON library_tracks(camelot_key);
 CREATE INDEX idx_library_tracks_folder_genre ON library_tracks(folder_genre);
+CREATE INDEX idx_library_tracks_key_todo ON library_tracks(first_seen_at)
+  WHERE camelot_key IS NULL AND key_analyzed_at IS NULL AND missing_since IS NULL;
 ```
+
+A key tag in the file always wins. Without one, a key measured by the
+library-analyzer survives re-tagging of the file (the scanner upsert keeps it).
 
 ## Migrations
 
