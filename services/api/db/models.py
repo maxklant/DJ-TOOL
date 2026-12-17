@@ -327,6 +327,37 @@ class RetryLogEntry(Base):
     )
 
 
+class LibraryTrack(Base):
+    """One audio file in the NAS library (Chain 12). Filled by the
+    library-scanner from the file's tags; the file itself is never changed."""
+
+    __tablename__ = "library_tracks"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    rel_path: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    artist: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    title: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    genre: Mapped[Optional[str]] = mapped_column(Text)
+    folder_genre: Mapped[Optional[str]] = mapped_column(Text)
+    bpm: Mapped[Optional[float]] = mapped_column(REAL)
+    camelot_key: Mapped[Optional[str]] = mapped_column(Text)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer)
+    codec: Mapped[str] = mapped_column(Text, nullable=False)
+    bitrate_kbps: Mapped[Optional[int]] = mapped_column(Integer)
+    sample_rate: Mapped[Optional[int]] = mapped_column(Integer)
+    first_seen_at: Mapped[datetime] = _ts_now()
+    last_seen_at: Mapped[datetime] = _ts_now()
+    missing_since: Mapped[Optional[datetime]] = _ts_nullable()
+
+    __table_args__ = (
+        Index("idx_library_tracks_bpm", "bpm"),
+        Index("idx_library_tracks_key", "camelot_key"),
+        Index("idx_library_tracks_folder_genre", "folder_genre"),
+    )
+
+
 __all__ = [
     "Base",
     "Playlist",
@@ -338,4 +369,5 @@ __all__ = [
     "UploaderReputation",
     "ReviewQueueEntry",
     "RetryLogEntry",
+    "LibraryTrack",
 ]

@@ -96,6 +96,10 @@ services:
       # library's .waveforms/ + .spectrograms/ (Chain 10 + 11 routes).
       - ${DOWNLOADS_HOST}:/downloads
       - ${MUSIC_LIBRARY_HOST}:/library
+      # Chain 12: the NAS library, read-only (GET /library/{id}/audio).
+      - ${NAS_LIBRARY_HOST:-./data/nas-library}:/nas:ro
+    environment:
+      NAS_LIBRARY_PATH: /nas
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 10s
@@ -248,6 +252,32 @@ services:
       - ${DOWNLOADS_HOST}:/downloads
     healthcheck:
       test: ["CMD", "python", "-m", "shared.worker.healthcheck", "validation-worker-stage2"]
+      interval: 30s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
+
+  # Chain 12: keeps library_tracks in step with the NAS library (read-only).
+  # Waits for the api so the library_tracks migration has run.
+  library-scanner:
+    <<: *worker-base
+    build:
+      context: .
+      dockerfile: services/library-scanner/Dockerfile
+    container_name: dj-library-scanner
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      NAS_LIBRARY_PATH: /nas
+    volumes:
+      - ${NAS_LIBRARY_HOST:-./data/nas-library}:/nas:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "shared.worker.healthcheck", "library-scanner"]
       interval: 30s
       timeout: 5s
       retries: 2

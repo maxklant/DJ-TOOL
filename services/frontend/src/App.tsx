@@ -2,6 +2,7 @@ import { AppShell } from "@/layout/AppShell";
 import { useGlobalShortcuts, useShortcut } from "@/hooks/useShortcuts";
 import { useDashboardWebSocket } from "@/hooks/useWebSocket";
 import { HelpOverlay } from "@/components/HelpOverlay";
+import { Collection } from "@/pages/Collection";
 import { Home } from "@/pages/Home";
 import { Library } from "@/pages/Library";
 import { Logs } from "@/pages/Logs";
@@ -27,6 +28,7 @@ export default function App() {
   useShortcut({ key: "?", label: "Show keyboard shortcuts", handler: toggleHelp });
   useShortcut({ key: "h", label: "Go home", handler: () => setView("home") });
   useShortcut({ key: "l", label: "Open library", handler: () => setView("library") });
+  useShortcut({ key: "c", label: "Open NAS collection", handler: () => setView("collection") });
   useShortcut({
     key: "r",
     label: "Jump to review queue",
@@ -44,6 +46,7 @@ export default function App() {
     <AppShell>
       {view === "home" && <Home />}
       {view === "library" && <Library />}
+      {view === "collection" && <Collection />}
       {view === "playlist" && <Playlist />}
       {view === "review" && <Review />}
       {view === "review-detail" && <ReviewDetail />}

@@ -15,6 +15,7 @@ from app.routes import (
     cover_art_router,
     diagnostics_router,
     ingest_router,
+    library_router,
     playlists_router,
     review_router,
     spectrogram_router,
@@ -87,6 +88,7 @@ app.include_router(playlists_router)
 app.include_router(spectrogram_router)
 app.include_router(review_router)
 app.include_router(ingest_router)
+app.include_router(library_router)
 register_ws_routes(app)
 
 

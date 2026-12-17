@@ -33,6 +33,7 @@ interface PrimaryItem {
 const PRIMARY: PrimaryItem[] = [
   { view: "home", label: "Home", Icon: Home, shortcut: "h" },
   { view: "library", label: "Library", Icon: Library, shortcut: "l" },
+  { view: "collection", label: "Collection", Icon: Disc, shortcut: "c" },
   { view: "review", label: "Review", Icon: Flame, shortcut: "r" },
   { view: "stats", label: "Stats", Icon: Activity },
   { view: "logs", label: "Logs", Icon: Terminal, shortcut: "g" },

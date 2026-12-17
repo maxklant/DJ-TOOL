@@ -11,6 +11,7 @@ import type { View } from "@/api/types";
 const BREADCRUMB: Record<View, string> = {
   home: "Home",
   library: "Library",
+  collection: "Collection",
   playlist: "Playlist",
   review: "Review queue",
   "review-detail": "Review · Inspector",

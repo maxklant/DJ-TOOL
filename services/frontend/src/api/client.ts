@@ -8,6 +8,9 @@ import type {
   ConfigValue,
   DiskAuditResult,
   GearState,
+  LibraryGenreCount,
+  LibraryList,
+  LibraryScanStatus,
   PlaylistList,
   PlaylistSummary,
   ReviewActionResult,
@@ -106,7 +109,37 @@ async function jsonDelete<T>(path: string): Promise<T> {
   return (await resp.json()) as T;
 }
 
+export interface LibraryQuery extends TrackListExtraFilters {
+  q?: string;
+  genre?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export const api = {
+  listLibrary: (query: LibraryQuery = {}) => {
+    const params = new URLSearchParams({
+      limit: String(query.limit ?? 100),
+      offset: String(query.offset ?? 0),
+    });
+    if (query.q) params.set("q", query.q);
+    if (query.genre) params.set("genre", query.genre);
+    if (query.bpmMin != null) params.set("bpm_min", String(query.bpmMin));
+    if (query.bpmMax != null) params.set("bpm_max", String(query.bpmMax));
+    if (query.camelotKey) params.set("camelot_key", query.camelotKey);
+    if (query.durationMinMs != null)
+      params.set("duration_min_ms", String(query.durationMinMs));
+    if (query.durationMaxMs != null)
+      params.set("duration_max_ms", String(query.durationMaxMs));
+    if (query.sortBy) params.set("sort_by", query.sortBy);
+    if (query.sortDir) params.set("sort_dir", query.sortDir);
+    return jsonGet<LibraryList>(`/library?${params.toString()}`);
+  },
+  listLibraryGenres: () => jsonGet<LibraryGenreCount[]>("/library/genres"),
+  getLibraryStatus: () => jsonGet<LibraryScanStatus>("/library/status"),
+  requestLibraryScan: () => jsonPost<{ requested: boolean }>("/library/scan"),
+  libraryAudioUrl: (id: string) => `${BASE}/library/${id}/audio`,
+
   listTracks: (
     bucket: Bucket,
     limit = 50,
@@ -195,3 +228,7 @@ export function trackDetailQueryKey(id: string): readonly unknown[] {
 export const statsQueryKey = ["system", "stats"] as const;
 export const auditDiskQueryKey = ["system", "audit-disk"] as const;
 export const configQueryKey = ["system", "config"] as const;
+
+export const libraryQueryKey = ["library", "list"] as const;
+export const libraryGenresQueryKey = ["library", "genres"] as const;
+export const libraryStatusQueryKey = ["library", "status"] as const;

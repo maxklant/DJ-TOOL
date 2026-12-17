@@ -179,7 +179,8 @@ export type View =
   | "track-detail"
   | "settings"
   | "logs"
-  | "stats";
+  | "stats"
+  | "collection";
 
 // Ingest — POST /ingest/spotify.
 
@@ -266,4 +267,43 @@ export interface ConfigValue {
 
 export interface ConfigList {
   items: ConfigValue[];
+}
+
+// NAS library (Chain 12) — GET /library, /library/genres, /library/status.
+
+export interface LibraryTrack {
+  id: string;
+  rel_path: string;
+  artist: string;
+  title: string;
+  genre: string | null;
+  folder_genre: string | null;
+  bpm: number | null;
+  camelot_key: string | null;
+  duration_ms: number | null;
+  codec: string;
+  bitrate_kbps: number | null;
+  first_seen_at: string | null;
+  missing: boolean;
+}
+
+export interface LibraryList {
+  total: number;
+  items: LibraryTrack[];
+}
+
+export interface LibraryGenreCount {
+  genre: string;
+  count: number;
+}
+
+export interface LibraryScanStatus {
+  state: string;
+  started_at: string | null;
+  finished_at: string | null;
+  files: number | null;
+  changed: number | null;
+  missing: number | null;
+  message: string | null;
+  total_tracks: number;
 }

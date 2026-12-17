@@ -33,6 +33,19 @@ class Settings(BaseSettings):
     slskd_api_key: str = Field(default="", alias="SLSKD_API_KEY")
     slskd_downloads: str = Field(default="/downloads", alias="SLSKD_DOWNLOADS")
 
+    # Rate-limit tuning per search-worker container. slskd 429s hard when
+    # multiple workers all POST concurrently. With N replicas and K
+    # concurrent per replica, the ceiling at slskd is N*K; keep it ~<=6.
+    slskd_max_concurrent_searches: int = Field(
+        default=2, alias="SLSKD_MAX_CONCURRENT_SEARCHES"
+    )
+    slskd_rate_limit_initial_backoff_s: float = Field(
+        default=3.0, alias="SLSKD_RATE_LIMIT_INITIAL_BACKOFF_S"
+    )
+    slskd_rate_limit_max_retries: int = Field(
+        default=6, alias="SLSKD_RATE_LIMIT_MAX_RETRIES"
+    )
+
     # Test/dev override. When true, scoring-worker auto-accepts ANY track
     # whose top candidate has a positive score — bypasses the review queue
     # entirely (review/reject decisions are emitted as `decision="auto"`).
@@ -45,6 +58,10 @@ class Settings(BaseSettings):
     music_library_path: str = Field(default="", alias="MUSIC_LIBRARY_PATH")
     archive_path: str = Field(default="", alias="ARCHIVE_PATH")
     export_path: str = Field(default="", alias="EXPORT_PATH")
+
+    # Chain 12: read-only NAS library (the homelab sorter's `bibliotheek`).
+    nas_library_path: str = Field(default="", alias="NAS_LIBRARY_PATH")
+    library_scan_interval_s: int = Field(default=900, alias="LIBRARY_SCAN_INTERVAL_S")
 
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 

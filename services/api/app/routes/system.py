@@ -106,6 +106,7 @@ _KNOWN_WORKERS: tuple[str, ...] = (
     "metadata-worker",
     "export-worker",
     "review-seeder",
+    "library-scanner",
 )
 
 
