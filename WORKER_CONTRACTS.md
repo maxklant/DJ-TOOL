@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 5
+revision: 6
 budget_tokens: 6000
 ---
+
+<!-- rev 6 (2026-12-17): Chain 16: library-scanner marks wanted_tracks found after scans that changed files. -->
 
 <!-- rev 5 (2026-12-17): Chain 13 added library-analyzer. -->
 
@@ -189,7 +191,7 @@ Responsibilities:
 |---|---|
 | Input | timer (`LIBRARY_SCAN_INTERVAL_S`, default 900 s) or Redis key `library:scan:requested` (set by `POST /library/scan`) |
 | Output | none (no events); status in Redis hash `library:scan:status` |
-| DB writes | upserts `library_tracks` keyed on `rel_path`; sets `missing_since` for files that disappeared |
+| DB writes | upserts `library_tracks` keyed on `rel_path`; sets `missing_since` for files that disappeared; after a scan that changed or flagged files, sets `wanted_tracks.status = 'found'` (+ `library_track_id`, `found_at`) for wanted entries that now have a matching track (Chain 16) |
 
 Responsibilities:
 
@@ -199,6 +201,7 @@ Responsibilities:
 - If the folder is missing, or empty while rows exist, flag nothing (unmounted NAS) and retry after 60 s.
 - Refresh `worker:heartbeat:library-scanner` (TTL 90 s) while idle and between batches, like BaseWorker.
 - Not gear-controlled: it reads tags only, no audio analysis, so its load is small.
+- Chain 16: the wanted-list match (`WantedRepository.match_library`, rules in `shared/library/wanted.py`) runs in its own transaction after the scan; if it fails, the scan still counts as done and the error is logged. The status hash gains `wanted_found`.
 
 ## library-analyzer (cold lane, Chain 13)
 

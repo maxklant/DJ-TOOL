@@ -1,9 +1,11 @@
 ---
 status: frozen
 frozen_at: 2026-12-17
-revision: 6
+revision: 7
 budget_tokens: 6000
 ---
+
+<!-- rev 7 (2026-12-17): Chain 16 added wanted_tracks (migration 0008). -->
 
 <!-- rev 6 (2026-12-17): Chain 14 added dj_sets + dj_set_tracks (migration 0007). -->
 
@@ -269,6 +271,33 @@ CREATE TABLE dj_set_tracks (
   PRIMARY KEY (set_id, position)
 );
 CREATE INDEX idx_dj_set_tracks_track ON dj_set_tracks(library_track_id);
+```
+
+## wanted_tracks (Chain 16, manual download queue)
+
+Tracks Max gets himself. `match_key` (primary artist | base title | version,
+folded; see `shared/library/wanted.py`) keeps the list free of duplicates.
+An entry becomes `found` when a matching NAS library track appears.
+
+```sql
+CREATE TABLE wanted_tracks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  artist TEXT NOT NULL,
+  title TEXT NOT NULL,
+  match_key TEXT NOT NULL UNIQUE,
+  notes TEXT,
+  url TEXT,                                  -- link Max pasted (http/https only)
+  origin TEXT NOT NULL DEFAULT 'manual',     -- 'manual' | 'pipeline'
+  track_id UUID REFERENCES tracks(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'wanted',     -- 'wanted' | 'found' | 'dropped'
+  library_track_id UUID REFERENCES library_tracks(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  found_at TIMESTAMPTZ,
+  CONSTRAINT ck_wanted_status CHECK (status IN ('wanted', 'found', 'dropped')),
+  CONSTRAINT ck_wanted_origin CHECK (origin IN ('manual', 'pipeline'))
+);
+CREATE INDEX idx_wanted_status ON wanted_tracks(status);
 ```
 
 ## Migrations
